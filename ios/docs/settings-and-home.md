@@ -137,7 +137,7 @@ When it shows by itself (`WhatsNew`, `WhatsNewMoment`):
   updating has `onboarding.completed`, so the list is due.
 - Only on a plain open, over Home itself: it waits 1 s after Hex comes to the front, then
   shows only if no link opened Hex since it was last in the background (the keyboard's
-  hand-off or Open Hex, a Hex words file, setup), no setup sheet, Settings page or other
+  hand-off or Open Hordex, a Hex words file, setup), no setup sheet, Settings page or other
   sheet is showing, nothing is recording or transcribing, Hex isn't asking for the
   microphone and Hex is active. Otherwise it waits for the next open.
 - The keyboard never reads or shows it, and it downloads nothing.

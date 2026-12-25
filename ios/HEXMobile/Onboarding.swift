@@ -307,7 +307,7 @@ private struct OnboardingSetupPage: View {
                 HexMarkView(size: 56)
                     .padding(.bottom, 10)
                     .onboardingStagger(0)
-                OnboardingTitle("Setting up Hex")
+                OnboardingTitle("Setting up Hordex")
                     .onboardingStagger(1)
                 HStack(spacing: 6) {
                     Text(model.isReady ? "Ready" : model.downloads ? "Downloading" : "Preparing")

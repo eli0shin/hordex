@@ -38,8 +38,8 @@ the dots come alive only once audio is flowing. iOS ends a keyboard that passes
 its memory limit (about 60–90 MB depending on the model), so while less is left
 than starting needs (`os_proc_available_memory`: 32 MB for the first
 dictation, 24 MB once the capture web view is loaded) Dictate and the Hex key
-say "Not enough memory to dictate here" in one line with **Open Hex** and ✕
-instead, and nothing opens unless Open Hex is tapped (`KeyboardDictationBlock`);
+say "Not enough memory to dictate here" in one line with **Open Hordex** and ✕
+instead, and nothing opens unless Open Hordex is tapped (`KeyboardDictationBlock`);
 Dictate works again by itself once there is room. Audio never leaves the iPhone. From iOS 26 Hex
 never asks for Speech Recognition access: that permission covers `SFSpeechRecognizer`,
 which Hex uses only before iOS 26, and `SpeechAnalyzer` runs without it in the app and
@@ -773,9 +773,9 @@ rather than none, so "Apple's speech recognition can't dictate this language" me
 module lists any of the iPhone's languages. Offline or stalled, it
 says the download failed and tries again next time. In the keyboard, a model it
 can't get itself says "Hex couldn't transcribe that. Try again." the first time, and the
-second time in a row (within 6 h, no model in place since) "Download English in Hex to
-dictate" with **Open Hex** and ✕: Dictate and the Hex key then say that instead of
-dictating (from iOS 26 nothing else opens Hex), and Open Hex opens it, which downloads it, until a model
+second time in a row (within 6 h, no model in place since) "Download English in Hordex to
+dictate" with **Open Hordex** and ✕: Dictate and the Hex key then say that instead of
+dictating (from iOS 26 nothing else opens Hex), and Open Hordex opens it, which downloads it, until a model
 installs (in either process; Hex checks again each time it comes to the front), a
 language is chosen, or a day passes (`SpeechModelNeedsHex`,
 `settings.dictationLanguage.keyboardNeedsHex`). Where Hex itself found Apple has no model for
@@ -919,8 +919,8 @@ can't (no pack, a pair Apple can't translate, or a translation that fails
 twice, each in a new `TranslationSession`, never one kept), the
 transcript goes in as spoken and the keyboard says so for 8 s:
 "Couldn't translate, pasted as spoken" over the fix ("Download Chinese in
-Settings"), with **Open Hex**, the only part that opens anything, and ✕, which
-puts it away, in both keyboards; Open Hex opens Settings ›
+Settings"), with **Open Hordex**, the only part that opens anything, and ✕, which
+puts it away, in both keyboards; Open Hordex opens Settings ›
 Dictation (`hordex-dictation://keyboard/translation`). Settings keeps the
 last failure (`experiments.translateDictation.lastFailure`, with Apple's
 error code, never the text) beside the download until a dictation

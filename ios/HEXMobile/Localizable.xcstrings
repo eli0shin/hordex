@@ -346,12 +346,12 @@
         }
       }
     },
-    "Opens Hex's Settings" : {
+    "Opens Hordex's Settings" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex 的设置"
+            "value" : "打开 Hordex 的设置"
           }
         }
       }
@@ -1068,12 +1068,12 @@
         }
       }
     },
-    "English cleanup runs in the Hex app; in the keyboard, the smaller rules run." : {
+    "English cleanup runs in the Hordex app; in the keyboard, the smaller rules run." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "英文清理在 Hex App 中运行；键盘中只运行较小的清理规则。"
+            "value" : "英文清理在 Hordex App 中运行；键盘中只运行较小的清理规则。"
           }
         }
       }
@@ -2019,12 +2019,12 @@
         }
       }
     },
-    "A duration warms the mic when you open Hex, so keyboard dictation starts at once and your music keeps playing. Shows iOS’s orange mic indicator while active." : {
+    "A duration warms the mic when you open Hordex, so keyboard dictation starts at once and your music keeps playing. Shows iOS’s orange mic indicator while active." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择时长后，打开 Hex 时麦克风便会保持就绪，让键盘听写即刻开始，音乐继续播放。启用期间，iOS 会显示橙色麦克风指示灯。"
+            "value" : "选择时长后，打开 Hordex 时麦克风便会保持就绪，让键盘听写即刻开始，音乐继续播放。启用期间，iOS 会显示橙色麦克风指示灯。"
           }
         }
       }
@@ -2565,12 +2565,12 @@
         }
       }
     },
-    "Open Hex" : {
+    "Open Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex"
+            "value" : "打开 Hordex"
           }
         }
       }
@@ -2585,12 +2585,12 @@
         }
       }
     },
-    "Downloads in Hex on Wi-Fi" : {
+    "Downloads in Hordex on Wi-Fi" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Hex 中通过 Wi-Fi 下载"
+            "value" : "在 Hordex 中通过 Wi-Fi 下载"
           }
         }
       }
@@ -3255,12 +3255,12 @@
         }
       }
     },
-    "Set up Hex" : {
+    "Set up Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置 Hex"
+            "value" : "设置 Hordex"
           }
         }
       }
@@ -3981,12 +3981,12 @@
         }
       }
     },
-    "Setting up Hex" : {
+    "Setting up Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在设置 Hex"
+            "value" : "正在设置 Hordex"
           }
         }
       }
@@ -5021,12 +5021,12 @@
         }
       }
     },
-    "Opens Hex's setup" : {
+    "Opens Hordex's setup" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex 的设置步骤"
+            "value" : "打开 Hordex 的设置步骤"
           }
         }
       }
@@ -5677,12 +5677,12 @@
         }
       }
     },
-    "Download %@ in Hex to dictate" : {
+    "Download %@ in Hordex to dictate" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Hex 中下载%@语音后即可听写"
+            "value" : "在 Hordex 中下载%@语音后即可听写"
           }
         }
       }
@@ -5697,22 +5697,22 @@
         }
       }
     },
-    "Finish setting up Hex to dictate" : {
+    "Finish setting up Hordex to dictate" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成 Hex 设置后即可听写"
+            "value" : "完成 Hordex 设置后即可听写"
           }
         }
       }
     },
-    "Opens Hex to dictate there" : {
+    "Opens Hordex to dictate there" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex，在那里听写"
+            "value" : "打开 Hordex，在那里听写"
           }
         }
       }
@@ -6983,26 +6983,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按键为勃艮第红的 Hex 键盘。"
-          }
-        }
-      }
-    },
-    "Tap Send feedback at the bottom of Home to tell us what to fix or add, with a screenshot if it helps." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主页底部轻点“发送反馈”，告诉我们哪里要修、想加什么，需要时可附上截图。"
-          }
-        }
-      }
-    },
-    "The Send feedback form." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“发送反馈”表单。"
           }
         }
       }

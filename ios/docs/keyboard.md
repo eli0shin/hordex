@@ -18,11 +18,11 @@ model, a failed preparation) (`DictationRoute`). From iOS 26, where the
 keyboard can't dictate (short of memory, its speech model missing twice in a
 row, or that and Hex not set up), the Hex key, Dictate and the bar's Hex mark
 say why in one line instead ("Not enough memory to dictate here", "Download
-English in Hex to dictate", "Finish setting up Hex to dictate") with **Open
-Hex** and ✕, for 8 s, and nothing opens unless Open Hex is tapped
+English in Hordex to dictate", "Finish setting up Hordex to dictate") with **Open
+Hordex** and ✕, for 8 s, and nothing opens unless Open Hordex is tapped
 (`KeyboardDictationBlock`). One of those lines is iOS Lockdown Mode: it turns off WebKit's
 `getUserMedia` and Web Audio, which the keyboard's capture needs, so in-keyboard dictation can
-never record there ("Lockdown Mode blocks dictation in the keyboard", Open Hex). No keyboard API
+never record there ("Lockdown Mode blocks dictation in the keyboard", Open Hordex). No keyboard API
 reports it: the capture page asks its own API as it loads and the answer is kept in the App
 Group (`KeyboardCaptureAvailability`, stamped with the iOS version, since an update may lift or
 add the restriction), so the keyboard hands the dictation to Hex — where dictation uses
@@ -32,10 +32,10 @@ In-keyboard dictation listens from touch-down, so a tap's or hold's first
 words are kept; moving
 more than 10 pt first opens the style menu, dropping that capture; releasing over a row picks it, and releasing elsewhere leaves
 the menu open for taps (`HexKeyGesture`). VoiceOver activation dictates,
-and the **Dictation styles** action opens the menu. Its last row, **Open Hex**, set apart by a
+and the **Dictation styles** action opens the menu. Its last row, **Open Hordex**, set apart by a
 line below the translation rows, opens Hex at Home (`KeyboardLaunchRequest.home`, which closes
-Settings back to Home and starts no session); like every Open Hex it is a tap that says so, so
-still nothing opens Hex unless Open Hex is tapped. Without Full Access a hold on the Hex key
+Settings back to Home and starts no session); like every Open Hordex it is a tap that says so, so
+still nothing opens Hex unless Open Hordex is tapped. Without Full Access a hold on the Hex key
 shows the Full Access hint instead of the menu, so the row isn't offered there. The dictation
 bar has no such menu: its styles and languages are trays of chips.
 
@@ -106,7 +106,7 @@ Settings banner once iOS has created that row. A later fast cross-app paste
 (ignoring Hex's own copies via `markOwnedCopy`) or tapping dismiss clears
 it. With Full Access, when the keyboard appears while it would dictate English
 with Hex's speech model but the model isn't downloaded, the strip shows
-`New speech model` / `Downloads in Hex on Wi-Fi` with an **Open Hex** chip
+`New speech model` / `Downloads in Hordex on Wi-Fi` with an **Open Hordex** chip
 that opens Hex as it is, where the download starts on Wi-Fi
 (`KeyboardParakeetNotice`): at most once a day and three times in all, never
 again once tapped or put away with its ✕ (counts in the App Group), gone as
@@ -1624,7 +1624,7 @@ the text around it), they replace it; otherwise they insert at the cursor as any
 would, with the range left alone. Cancelling or hearing nothing leaves the range untouched.
 Where the keyboard can't dictate here (no Full Access, or no warm session or in-keyboard
 dictation), tapping Dictate dismisses the actions and does what the Hex key does there (the
-Full Access hint, the line that says why with Open Hex, or before iOS 26 opening Hex) with
+Full Access hint, the line that says why with Open Hordex, or before iOS 26 opening Hex) with
 the text left in place. An empty range ends like a normal
 trackpad lift. Delete and Cut ask the host to delete once per Character: in a script whose
 host removes one code point per call (some Devanagari and Thai clusters), the last code

@@ -988,11 +988,11 @@ final class FullAccessHintView: UIView {
         // A title beside a ✕ (the translation note's) fits whole.
         titleLabel.minimumScaleFactor = 0.7
         var open = UIButton.Configuration.plain()
-        open.title = String(localized: "Open Hex")
+        open.title = String(localized: "Open Hordex")
         open.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 13, bottom: 0, trailing: 13)
         open.background.cornerRadius = 15
         openButton.configuration = open
-        openButton.accessibilityHint = String(localized: "Opens Hex's setup")
+        openButton.accessibilityHint = String(localized: "Opens Hordex's setup")
         openButton.addTarget(self, action: #selector(handleOpen), for: .touchUpInside)
         addSubview(openButton)
         dismissButton.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)), for: .normal)
