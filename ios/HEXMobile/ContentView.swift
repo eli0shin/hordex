@@ -440,17 +440,7 @@ struct ContentView: View {
 
                 SettingsDivider(leading: 50)
 
-                Button {
-                    openURL(HexLinks.appStoreReview)
-                } label: {
-                    SettingsLinkLabel(title: String(localized: "Rate Hex on the App Store"), icon: "star", trailingIcon: "arrow.up.right")
-                }
-                .buttonStyle(.plain)
-
-                SettingsDivider(leading: 50)
-
-                // Desktop Hex, beside the App Store row, so iPhone users find the Mac,
-                // Windows and Linux app and its Meetings.
+                // Desktop Hex, so iPhone users find the Mac, Windows and Linux app and its Meetings.
                 Button {
                     openURL(HexLinks.site)
                 } label: {

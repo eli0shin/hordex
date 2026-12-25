@@ -953,8 +953,8 @@ struct KeyboardStripNotice: Equatable {
 @MainActor
 final class FullAccessHintView: UIView {
     static let title = String(localized: "Allow Full Access to dictate")
-    static let path = String(localized: "Settings › Apps › Hex › Keyboards")
-    static let spokenPath = String(localized: "Settings, Apps, Hex, Keyboards")
+    static let path = String(localized: "Settings › Apps › Hordex › Keyboards")
+    static let spokenPath = String(localized: "Settings, Apps, Hordex, Keyboards")
 
     var palette = FullKeyboardPalette(isDark: false) { didSet { applyPalette() } }
     var chipHeight: CGFloat = 30 { didSet { setNeedsLayout() } }

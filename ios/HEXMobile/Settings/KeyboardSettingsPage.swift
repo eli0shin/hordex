@@ -28,7 +28,7 @@ private extension DictationBarAutoStart {
     var detail: String {
         switch self {
         case .never: String(localized: "Tap Dictate to start")
-        case .whenSwitching: String(localized: "When you switch to Hex")
+        case .whenSwitching: String(localized: "When you switch to Hordex")
         case .always: String(localized: "Each time the dictation bar opens")
         }
     }

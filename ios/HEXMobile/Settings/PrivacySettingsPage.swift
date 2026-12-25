@@ -64,7 +64,7 @@ struct PrivacySettingsPage: View {
                         typingLogs = true
                     }
                 } message: {
-                    Text("The Hex keyboard will record each tap and the text you type or dictate, including text around the cursor, for 14 days. Logs stay on this iPhone. Password, code and card fields are never recorded.")
+                    Text("The Hordex keyboard will record each tap and the text you type or dictate, including text around the cursor, for 14 days. Logs stay on this iPhone. Password, code and card fields are never recorded.")
                 }
 
                 if typingLogs {

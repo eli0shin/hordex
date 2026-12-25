@@ -20,7 +20,7 @@ or after Parakeet couldn't load, goes to Apple's `SFSpeechRecognizer` on device
 only (`OnDeviceSpeechTranscriber`, chosen by `SpeechEngineChoice`). Hex removes
 each capture's file after inference, cancellation, or failure. During a warm session the keyboard
 extension sends commands and inserts completed text over the shared App Group
-(`group.anomaly.hex.mobile`). Otherwise it dictates by itself (in-keyboard
+(`group.com.eli0shin.hordex`). Otherwise it dictates by itself (in-keyboard
 dictation, iOS 26+): iOS refuses to record from a keyboard extension
 directly, so it captures through `getUserMedia` in a hidden `WKWebView`
 under Hex's microphone permission, writes a temporary WAV, and transcribes
@@ -671,7 +671,7 @@ learned fix for words a replacement already covers is left out. `madeBy.version`
 
 **Opening a file** (`.hexwords`, `docs/specs/hex-words.md`, code in `HEXShared/HexWords/`).
 Hex declares `anomaly.hex.words` (conforming to `public.json`, extension `hexwords`, MIME type
-`application/vnd.anomaly.hex-words+json`) and owns it as a document type that is copied in
+`application/vnd.anomaly.hex-words+json`) as Hex's type (imported, handler rank Alternate, so an installed Hex keeps owning it) and opens it as a document type that is copied in
 (`LSSupportsOpeningDocumentsInPlace` NO), so AirDrop, Files and Open in Hex arrive in
 `onOpenURL` as a copy iOS makes in Hex's container (`Documents/Inbox`, or `tmp/<bundle id>-Inbox`
 on iOS 27). **Open a words file…** (`WordsFilePage`'s `.fileImporter`) instead hands Hex a
@@ -921,7 +921,7 @@ transcript goes in as spoken and the keyboard says so for 8 s:
 "Couldn't translate, pasted as spoken" over the fix ("Download Chinese in
 Settings"), with **Open Hex**, the only part that opens anything, and ✕, which
 puts it away, in both keyboards; Open Hex opens Settings ›
-Dictation (`hex-dictation://keyboard/translation`). Settings keeps the
+Dictation (`hordex-dictation://keyboard/translation`). Settings keeps the
 last failure (`experiments.translateDictation.lastFailure`, with Apple's
 error code, never the text) beside the download until a dictation
 translates. With Hinglish on, Hindi going into another language is

@@ -1,12 +1,16 @@
 # Hex for iPhone
 
+This fork builds as **Hordex** (`com.eli0shin.hordex`), a separate app that installs beside Hex and
+shares nothing with it. Files, targets and types keep their `HEX` names, and the docs still say Hex.
+`HordexIdentityTests` checks what sets the two apart.
+
 **Status:** Internal TestFlight app (`HEXMobile`), custom keyboard extension
 (`HEXKeyboard`), and Live Activity + Control Center widget extension
 (`HEXWidgets`). Dictation runs on the iPhone: Apple Speech on iOS 26+
 (`SpeechTranscriber`, or `DictationTranscriber` for the languages it lacks),
 FluidAudio Parakeet V2 (iOS 18+, English), and `SFSpeechRecognizer` before
 iOS 26. The keyboard dictates by itself on iOS 26+ (in-keyboard dictation), or
-over the shared App Group (`group.anomaly.hex.mobile`) in a warm session.
+over the shared App Group (`group.com.eli0shin.hordex`) in a warm session.
 Audio never leaves the iPhone, and Hex removes each capture's file after
 inference, cancellation, or failure.
 
