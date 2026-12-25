@@ -21,7 +21,7 @@ inputs() {
       \( -name '*.metal' -o -path '*.xcassets/*' -o -name AppShortcuts.xcstrings \)
     grep -rl --include='*.swift' 'import AppIntents' $sources
   } | LC_ALL=C sort | while IFS= read -r file; do shasum -a 256 "$file"; done
-  echo "$(grep -E '^ +(iOS|ASSETCATALOG_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|CFBundleDisplayName):' project.yml | shasum -a 256 | cut -d' ' -f1)  project.yml (deployment target, asset catalog settings, bundle IDs and names)"
+  echo "$(grep -E '^ +(iOS|ASSETCATALOG_[A-Z_]+|PRODUCT_BUNDLE_IDENTIFIER|TARGETED_DEVICE_FAMILY|CFBundleDisplayName):' project.yml | shasum -a 256 | cut -d' ' -f1)  project.yml (deployment target, asset catalog settings, bundle IDs, names and device families)"
 }
 
 if [ "${1:-}" = --check ]; then

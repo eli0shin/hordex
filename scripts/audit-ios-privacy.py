@@ -36,40 +36,6 @@ def audit_source(text, name):
     assert not stack, ("Unclosed conditional", name)
 
 
-def project_objects(project):
-    """The objects of a project.pbxproj, an old-style property list."""
-    if sys.platform == "darwin":
-        return json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(project)]))["objects"]
-    # plutil is the Mac's. Tokens: a comment (skipped), a quoted string, punctuation, a bare word.
-    tokens = re.finditer(r'//[^\n]*|/\*.*?\*/|"((?:[^"\\]|\\.)*)"|([{}()=;,])|([^\s{}()=;,"]+)', project.read_text(), re.DOTALL)
-    tokens = [t for t in tokens if t.lastindex]
-    position = 0
-
-    def take():
-        nonlocal position
-        position += 1
-        return tokens[position - 1]
-
-    def value(token):
-        if token[2] == "{":
-            result = {}
-            while (key := take())[2] != "}":
-                assert take()[2] == "=", "Malformed project"
-                result[value(key)] = value(take())
-                assert take()[2] == ";", "Malformed project"
-            return result
-        if token[2] == "(":
-            result = []
-            while (item := take())[2] != ")":
-                if item[2] != ",":
-                    result.append(value(item))
-            return result
-        assert not token[2], "Malformed project"
-        return token[3] if token[1] is None else re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m[1], m[1]), token[1])
-
-    return value(take())["objects"]
-
-
 def audit_resource(path):
     data = path.read_bytes()
     # Plists, compiled .strings and .loctable files may be binary or UTF-16.
@@ -92,7 +58,7 @@ def main():
     assert hashlib.sha256(manifest.read_bytes()).hexdigest() == expected, "Public privacy manifest changed"
     project = root / "ios/HEXMobile.xcodeproj/project.pbxproj"
     assert project.is_file(), "Generate ios/project.yml with xcodegen first"
-    objects = project_objects(project)
+    objects = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(project)]))["objects"]
     targets = {o["name"]: o for o in objects.values() if o.get("isa") == "PBXNativeTarget"}
 
     def configurations(target):

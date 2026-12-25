@@ -23,4 +23,4 @@ f235bf762deb2c68ab70ba998b41bb294448ab4cc2516fbe586a82a1c20c2199  HEXMobile/Asse
 890334dcf7aa1e27b5d15bd071f57e813bb19d11e96dfb6f94cf30baa80bb3cd  HEXShared/DotScopeShader.metal
 54938c98ee46c5501d9c08ce4a38073108da6472038403917225ec155a7deae0  HEXWidgets/HexDictationControl.swift
 2c755387f7977b94cde3db584ea594174bf5a95b9e000f3d5b7ec48593ee0972  HEXWidgets/HexDictationLiveActivity.swift
-4eddeedd44462581cf416d82a76a274eb3122608a7b28c5ba01fca8457b13667  project.yml (deployment target, asset catalog settings, bundle IDs and names)
+43e44d2b56be4be6657f7bc116f7785e6859e3af83cb43c8c21f220afed05dcf  project.yml (deployment target, asset catalog settings, bundle IDs, names and device families)
