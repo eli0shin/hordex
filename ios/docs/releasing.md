@@ -15,14 +15,16 @@ internal group **Testers** gets it by itself. The **iPhone app** workflow
   [xtool](https://github.com/eli0shin/xtool) (`scripts/linux-build.sh`), and `test` runs the unit tests
   in [Frostline](https://github.com/Crowd-Volt/frostline), Apple's iOS 26.5 simulator on Linux
   (`scripts/linux-test.sh`).
-- On `dev`, `test` runs again. Then `testflight` builds the app the same way, signs it
-  (`scripts/sign-ipa.py`), uploads it and asks Apple what became of it
-  (`scripts/testflight-upload.py`). It fails when Apple rejects the build.
+- On `dev`, `build` takes the app a pull request built from exactly the same files, and builds only when
+  there is none. When all of that pull request's run passed, the upload starts at once. Otherwise it
+  waits for `test`, which runs again either way.
+- `ios-testflight.yml` signs the app (`scripts/sign-ipa.py`), uploads it and asks Apple what became of
+  it (`scripts/testflight-upload.py`). It fails when Apple rejects the build.
 
 What to know:
 
 - **Build number:** the commit's time, UTC, so builds sort in the order their commits merged. Once a
-  newer commit's build is up, running an older commit's job again uploads nothing. To upload `dev`
+  newer commit's build is up, an older commit's job uploads nothing. To upload `dev`
   again, run the workflow by hand on `dev`; the number gets `.1`, `.2` and so on. The version stays at
   `MARKETING_VERSION`.
 - **Internal only:** builds are marked for internal testing, so they can't go to external testers or
@@ -30,6 +32,12 @@ What to know:
 - **Parts made on a Mac:** `mac-made/` holds what only Apple's tools can make: the compiled shader, the
   icon and images, and the App Intents and Siri data. The `check` job fails when something they are made
   from has changed. `scripts/mac-made.sh` remakes them on a Mac; commit the result.
+- **The app travels sealed:** artifacts are public and the app has pieces of Apple's SDK in it, so
+  `scripts/sealed-app.py` encrypts it with a key made from `XCODE_SDK_DEPLOY_KEY`. It opens only for the
+  files it was built from, and is kept for 14 days.
+- **Swift packages** are built once per version (`scripts/linux-packages.py`) and cached, for every
+  branch once `dev` has them. A package that brings resources needs them put in the app by hand; the
+  build says so.
 - **Xcode's SDK** comes from the private `eli0shin/xcode-sdk` with a read-only deploy key, the
   `XCODE_SDK_DEPLOY_KEY` repository secret. Hordex is public, so nothing from there may reach a cache, an
   artifact or a log. GitHub gives pull requests from forks no secrets, so they run `check` alone.
@@ -48,7 +56,7 @@ To upload from a Mac with Xcode instead, with the same secrets in the environmen
 ```sh
 ios/ci_scripts/ci_post_clone.sh
 ios/scripts/testflight-ipa.sh /tmp/hordex "$(ios/scripts/testflight-upload.py --build-number)"
-ios/scripts/testflight-upload.py /tmp/hordex/HEX.ipa
+ios/scripts/testflight-upload.py --wait "$(ios/scripts/testflight-upload.py /tmp/hordex/HEX.ipa)"
 ```
 
 ## Hex
