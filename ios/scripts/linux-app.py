@@ -20,11 +20,11 @@ XCODEGEN_KEYS = {
 }
 
 
-def mac_only(folder):
-    """The files under a source folder that mac-made/ stands in for."""
+def left_out(folder):
+    """The files under a source folder that mac-made/ and the Info.plists written here stand in for."""
     return sorted(
         str(path.relative_to(folder)) for path in pathlib.Path(folder).rglob("*")
-        if path.suffix == ".metal" or path.name == "AppShortcuts.xcstrings"
+        if path.suffix == ".metal" or path.name in ("AppShortcuts.xcstrings", "Info.plist")
     )
 
 
@@ -34,7 +34,7 @@ def linux_sources(sources):
         if source["path"].endswith(".icon"):
             continue
         if os.path.isdir(source["path"]) and "type" not in source:
-            excludes = source.get("excludes", []) + mac_only(source["path"])
+            excludes = source.get("excludes", []) + [name for name in left_out(source["path"]) if name not in source.get("excludes", [])]
             if excludes:
                 source = source | {"excludes": excludes}
         yield source
