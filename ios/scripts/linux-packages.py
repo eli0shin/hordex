@@ -36,8 +36,9 @@ def used():
 
 def key(kind):
     digest = hashlib.sha256(json.dumps([kind, used()], sort_keys=True).encode())
-    # The last names the versions of Swift, xtool and the SDK.
-    for path in (__file__, "Package.resolved", "../.github/actions/ios-linux/action.yml"):
+    # The actions name the versions of Swift, xtool and the SDK.
+    actions = [f"../.github/actions/{name}/action.yml" for name in ("ios-linux", "xcode-sdk")]
+    for path in (__file__, "Package.resolved", *actions):
         digest.update(hashlib.sha256(pathlib.Path(path).read_bytes()).digest())
     print(digest.hexdigest())
 

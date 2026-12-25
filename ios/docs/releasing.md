@@ -12,9 +12,9 @@ internal group **Testers** gets it by itself. The **iPhone app** workflow
 (`.github/workflows/ios.yml`) does it all on Linux:
 
 - On a pull request, `build` compiles the app, keyboard and widgets with
-  [xtool](https://github.com/eli0shin/xtool) (`scripts/linux-build.sh`), and `test` runs the unit tests
-  in [Frostline](https://github.com/Crowd-Volt/frostline), Apple's iOS 26.5 simulator on Linux
-  (`scripts/linux-test.sh`).
+  [xtool](https://github.com/eli0shin/xtool) (`scripts/linux-build.sh`). `test-app` builds them for the
+  simulator, and four `test` machines each run a share of the unit tests (`scripts/linux-test.sh`) in
+  [Frostline](https://github.com/Crowd-Volt/frostline), Apple's iOS 26.5 simulator on Linux.
 - On `dev`, `build` takes the app a pull request built from exactly the same files, and builds only when
   there is none. When all of that pull request's run passed, the upload starts at once. Otherwise it
   waits for `test`, which runs again either way.
@@ -35,17 +35,19 @@ What to know:
   from has changed. `scripts/mac-made.sh` remakes them on a Mac; commit the result.
 - **The app travels sealed:** artifacts are public and the app has pieces of Apple's SDK in it, so
   `scripts/sealed-app.py` encrypts it with a key made from `XCODE_SDK_DEPLOY_KEY`. It opens only for the
-  files it was built from, and is kept for 14 days.
+  files it was built from, and is kept for 14 days. The simulator's app goes from `test-app` to `test`
+  the same way and is kept for one; after that, re-run all jobs, not only the failed ones.
 - **Swift packages** are built once per version (`scripts/linux-packages.py`) and cached, for every
   branch once `dev` has them. A package that brings resources needs them put in the app by hand; the
   build says so.
 - **Xcode's SDK** comes from the private `eli0shin/xcode-sdk` with a read-only deploy key, the
   `XCODE_SDK_DEPLOY_KEY` repository secret. Hordex is public, so nothing from there may reach a cache, an
   artifact or a log. GitHub gives pull requests from forks no secrets, so they run `check` alone.
-- **A new Xcode:** put its files in `eli0shin/xcode-sdk` (its README says how), then set `XCODE_SDK` and
-  `SWIFT` in `.github/actions/ios-linux/action.yml` and run `scripts/mac-made.sh`.
+- **A new Xcode:** put its files in `eli0shin/xcode-sdk` (its README says how), then set `XCODE_SDK` in
+  `.github/actions/xcode-sdk/action.yml` and `SWIFT` in `.github/actions/ios-linux/action.yml`, and run `scripts/mac-made.sh`.
 - **Skipped tests:** `scripts/frostline-skips.txt` names the tests that can't pass in Frostline and why.
   `xcodebuild test` on a Mac runs them all.
+- **Which machine runs which tests:** `scripts/frostline-shards.txt`. A new test class needs no line there.
 - **Signing secrets** are in the `signed-release` environment, which only `dev` can deploy to: the App
   Store Connect API key, the Apple Distribution certificate, and an App Store profile each for the
   app, keyboard and widgets. The certificate and profiles expire on 2027-12-24. A new capability on

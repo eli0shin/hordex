@@ -48,8 +48,8 @@ jobs:
           RUN: ${{ inputs.run }}
           XCODE_SDK_DEPLOY_KEY: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
         run: |
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name)" --dir "$RUNNER_TEMP/sealed"
-          ios/scripts/sealed-app.py open "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/app"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name device)" --dir "$RUNNER_TEMP/sealed"
+          ios/scripts/sealed-app.py open device "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/app"
       - name: Install rcodesign
         if: steps.build.outputs.number != ''
         env:

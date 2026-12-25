@@ -25,7 +25,7 @@ runs:
     - name: Install Swift and xtool
       shell: bash
       env:
-        # Xcode's Swift version. Move it together with XCODE_SDK below.
+        # Xcode's Swift version. Move it together with XCODE_SDK in ../xcode-sdk/action.yml.
         SWIFT: 6.4.4
         SWIFT_SHA256: 7c3c966b31d94e26f526cf47d930b2915f7c1019e1090a84051b02eae689c211
         XTOOL: 2.0.0-beta.5-eli.2
@@ -63,26 +63,12 @@ runs:
         mkdir -p ~/xcodegen
         cp -R "$source"/.build/release/{xcodegen,*.bundle} ~/xcodegen/
         rm -rf "$source"
-    - name: Fetch the Xcode SDK
+    - name: Install XcodeGen
       shell: bash
-      env:
-        XCODE_SDK: 27.3-27C47
-        XCODE_SDK_DEPLOY_KEY: ${{ inputs.deploy-key }}
-      run: |
-        ln -s ~/xcodegen/xcodegen "$RUNNER_TEMP/ios-tools/bin/xcodegen"
-        [ -n "$XCODE_SDK_DEPLOY_KEY" ] || { echo "::error::XCODE_SDK_DEPLOY_KEY is not set"; exit 1; }
-        key=$RUNNER_TEMP/xcode-sdk-key clone=$RUNNER_TEMP/xcode-sdk
-        trap 'rm -rf "$key" "$clone"' EXIT
-        (umask 077 && printf '%s\n' "$XCODE_SDK_DEPLOY_KEY" > "$key")
-        export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-        git clone -q --depth 1 --filter=blob:none --sparse git@github.com:eli0shin/xcode-sdk.git "$clone"
-        git -C "$clone" sparse-checkout set "$XCODE_SDK"
-        cd "$clone/$XCODE_SDK"
-        sha256sum -c --quiet SHA256SUMS
-        mkdir "$RUNNER_TEMP/xcode"
-        cat Xcode.tar.zst.part-* | zstd -dq | tar -xf - -C "$RUNNER_TEMP/xcode"
-        zstd -dqc XCTestAgents.tar.zst | tar -xf - -C "$RUNNER_TEMP/xcode"
-        echo "XTL_XCODE_APP=$RUNNER_TEMP/xcode/Xcode.app" >> "$GITHUB_ENV"
+      run: ln -s ~/xcodegen/xcodegen "$RUNNER_TEMP/ios-tools/bin/xcodegen"
+    - uses: ./.github/actions/xcode-sdk
+      with:
+        deploy-key: ${{ inputs.deploy-key }}
     - name: Which Swift packages?
       id: packages
       shell: bash

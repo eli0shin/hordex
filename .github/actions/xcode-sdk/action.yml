@@ -1,0 +1,33 @@
+name: xcode-sdk
+description: >
+  The part of Xcode the iPhone app is built and tested with, from the private eli0shin/xcode-sdk.
+  Hordex is public, so nothing from that repository may be cached, uploaded or printed.
+
+inputs:
+  deploy-key:
+    description: The private half of eli0shin/xcode-sdk's read-only deploy key (XCODE_SDK_DEPLOY_KEY).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Fetch the Xcode SDK
+      shell: bash
+      env:
+        # Move it together with SWIFT in ../ios-linux/action.yml.
+        XCODE_SDK: 27.3-27C47
+        XCODE_SDK_DEPLOY_KEY: ${{ inputs.deploy-key }}
+      run: |
+        [ -n "$XCODE_SDK_DEPLOY_KEY" ] || { echo "::error::XCODE_SDK_DEPLOY_KEY is not set"; exit 1; }
+        key=$RUNNER_TEMP/xcode-sdk-key clone=$RUNNER_TEMP/xcode-sdk
+        trap 'rm -rf "$key" "$clone"' EXIT
+        (umask 077 && printf '%s\n' "$XCODE_SDK_DEPLOY_KEY" > "$key")
+        export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+        git clone -q --depth 1 --filter=blob:none --sparse git@github.com:eli0shin/xcode-sdk.git "$clone"
+        git -C "$clone" sparse-checkout set "$XCODE_SDK"
+        cd "$clone/$XCODE_SDK"
+        sha256sum -c --quiet SHA256SUMS
+        mkdir "$RUNNER_TEMP/xcode"
+        cat Xcode.tar.zst.part-* | zstd -dq | tar -xf - -C "$RUNNER_TEMP/xcode"
+        zstd -dqc XCTestAgents.tar.zst | tar -xf - -C "$RUNNER_TEMP/xcode"
+        echo "XTL_XCODE_APP=$RUNNER_TEMP/xcode/Xcode.app" >> "$GITHUB_ENV"

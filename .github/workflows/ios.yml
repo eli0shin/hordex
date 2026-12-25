@@ -13,6 +13,7 @@ on:
       - tests/fixtures/hex-words/**
       - tests/fixtures/vocabulary/audio/term-hex-1.wav
       - .github/actions/ios-linux/**
+      - .github/actions/xcode-sdk/**
       - .github/workflows/ios.yml
       - .github/workflows/ios-testflight.yml
   push:
@@ -39,12 +40,13 @@ jobs:
       - name: Test sealing the app
         run: ios/scripts/test-sealed-app.py
 
-  test:
+  # Builds the app the tests run in and hands it on sealed.
+  test-app:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 30
     concurrency:
-      group: ios-test-${{ github.event.pull_request.number || github.run_id }}
+      group: ios-test-app-${{ github.event.pull_request.number || github.run_id }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -55,7 +57,47 @@ jobs:
           deploy-key: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
           kind: simulator
       - name: Build for the simulator
-        run: ios/scripts/linux-build.sh simulator "$RUNNER_TEMP/app"
+        id: build
+        env:
+          XCODE_SDK_DEPLOY_KEY: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+        run: |
+          ios/scripts/linux-build.sh simulator "$RUNNER_TEMP/app"
+          mkdir "$RUNNER_TEMP/sealed"
+          ios/scripts/sealed-app.py seal simulator "$RUNNER_TEMP/app/HEX.app" "$RUNNER_TEMP/sealed/HEX.app.sealed"
+          echo "name=$(ios/scripts/sealed-app.py name simulator)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: ${{ runner.temp }}/sealed/HEX.app.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # Each machine runs a share of the tests, and one simulator: with several on a machine, tests that
+  # wait a fixed time fail now and then. Setting one up takes longer than building the app, so they
+  # start beside test-app instead of needing it.
+  test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4] # As many as ios/scripts/frostline-shards.txt makes.
+    concurrency:
+      group: ios-test-${{ github.event.pull_request.number || github.run_id }}-${{ matrix.shard }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/xcode-sdk
+        with:
+          deploy-key: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
       # Installs it and runs nothing, so it uploads nothing. Its cache holds only its own release.
       - name: Install Frostline
         uses: crowd-volt/frostline@ab05b1d1733e867c6fcd86085d229babbe95edae # v0.2.0
@@ -63,12 +105,20 @@ jobs:
           version: v0.2.0
           comment: "false"
           xctest-platform: ${{ env.XTL_XCODE_APP }}/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer
+      - name: Fetch the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XCODE_SDK_DEPLOY_KEY: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+        run: |
+          ios/scripts/sealed-app.py wait simulator test-app
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name simulator)" --dir "$RUNNER_TEMP/sealed"
+          ios/scripts/sealed-app.py open simulator "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/app"
       - name: Test
-        run: ios/scripts/linux-test.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/tests"
+        run: ios/scripts/linux-test.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/tests" ${{ matrix.shard }}/${{ strategy.job-total }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-tests-${{ github.run_attempt }}
+          name: ios-tests-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tests/junit.xml
           if-no-files-found: ignore
 
@@ -98,11 +148,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           XCODE_SDK_DEPLOY_KEY: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
         run: |
-          found=$(ios/scripts/sealed-app.py find)
+          found=$(ios/scripts/sealed-app.py find device)
           run=$(sed -n 's/^run=//p' <<< "$found")
           if [ -n "$run" ] &&
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name)" --dir "$RUNNER_TEMP/sealed" &&
-            ios/scripts/sealed-app.py open "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/found"; then
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name device)" --dir "$RUNNER_TEMP/sealed" &&
+            ios/scripts/sealed-app.py open device "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/found"; then
             echo "$found" | tee -a "$GITHUB_OUTPUT"
           else
             echo "No, so build it."
@@ -120,8 +170,8 @@ jobs:
         run: |
           ios/scripts/linux-build.sh device "$RUNNER_TEMP/app"
           mkdir -p "$RUNNER_TEMP/sealed"
-          ios/scripts/sealed-app.py seal "$RUNNER_TEMP/app/HEX.app" "$RUNNER_TEMP/sealed/HEX.app.sealed"
-          echo "name=$(ios/scripts/sealed-app.py name)" >> "$GITHUB_OUTPUT"
+          ios/scripts/sealed-app.py seal device "$RUNNER_TEMP/app/HEX.app" "$RUNNER_TEMP/sealed/HEX.app.sealed"
+          echo "name=$(ios/scripts/sealed-app.py name device)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.found.outputs.run == ''
         with:
