@@ -110,7 +110,8 @@ def xctestrun(path):
         "TestHostPath": f"{products}/HEX.app",
         "TestBundlePath": "__TESTHOST__/PlugIns/HEXMobileTests.xctest",
         "DependentProductPaths": [f"{products}/HEX.app", f"{products}/HEX.app/PlugIns/HEXMobileTests.xctest"],
-        "SkipTestIdentifiers": list(skips()),
+        # Frostline ignores Xcode's own form, which has no module.
+        "SkipTestIdentifiers": [f"HEXMobileTests.{test}" for test in skips()],
         "TestingEnvironmentVariables": {
             "DYLD_FRAMEWORK_PATH": f"{products}:{frameworks}/Library/Frameworks",
             "DYLD_LIBRARY_PATH": f"{products}:{frameworks}/usr/lib",

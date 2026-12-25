@@ -10,6 +10,5 @@ StreamingAudioResamplerTests/testFlushBehaviorOnShortAnd60SecondBuffersViaKeyboa
 StreamingAudioResamplerTests/testMultiChannelDownmixPreservesRightAndDiscreteChannelsInStreamAndFiles: AVAudioFile can't read or write files there
 StreamingAudioResamplerTests/testNonPCMCompressedAndTruncatedFilesLoadCleanlyViaCohereFrontend: AVAudioFile can't read or write files there
 
-# Time limits that a runner emulating the simulator misses.
-CleanupV3Tests/testEngineTimeoutBudgetAndConsistentCleanupTaggerSettingsGating: a 5 ms budget has to end before an 80 ms sleep does
-TypingLogTests/testLoggingOverheadAndSize: logging a tap has to take under 0.5 ms
+# A time limit that emulation misses in some runs.
+TypingLogTests/testLoggingOverheadAndSize: logging a tap has to take under 0.5 ms, and it has taken 0.77 ms there
