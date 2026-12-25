@@ -3,7 +3,8 @@
 linux-test.sh.
 
 linux-app.py project <device|simulator>: writes project-linux.yml, project.yml as Linux can build it.
-linux-app.py assemble <HEX.app> <device|simulator>: adds mac-made/ to the app xtool built.
+linux-app.py assemble <HEX.app> <device|simulator>: adds the extensions and mac-made/ to the app
+xtool built.
 linux-app.py xctestrun <file>: writes what Xcode's build-for-testing would, with the tests in
 frostline-skips.txt left out.
 """
@@ -18,6 +19,10 @@ XCODEGEN_KEYS = {
     "CFBundleDevelopmentRegion", "CFBundleExecutable", "CFBundleIdentifier", "CFBundleInfoDictionaryVersion",
     "CFBundleName", "CFBundlePackageType", "CFBundleShortVersionString", "CFBundleVersion",
 }
+
+
+EXTENSIONS = ("HEXKeyboard", "HEXWidgets")
+PRODUCTS = {"device": "Release-iphoneos", "simulator": "Debug-iphonesimulator"}
 
 
 def left_out(folder):
@@ -40,6 +45,23 @@ def linux_sources(sources):
         yield source
 
 
+def use_built_packages(spec, kind):
+    """Has the targets link what linux-packages.py kept instead of building the packages."""
+    kept = pathlib.Path("linux/packages") / kind
+    modules = [kept / "modules", *sorted((kept / "include").iterdir())]
+    # The tests import the packages too, and find them in the app.
+    spec["settings"]["base"]["SWIFT_INCLUDE_PATHS"] = " ".join(["$(inherited)", *(f"$(SRCROOT)/{path}" for path in modules)])
+    # All of each library, as when Xcode links a package: Swift finds some of it only at run time.
+    link = ["-lc++"] + [f"-force_load $(SRCROOT)/{library}" for library in sorted(kept.glob("*.a"))]
+    del spec["packages"]
+    for target in spec["targets"].values():
+        dependencies = target.get("dependencies", [])
+        target["dependencies"] = [each for each in dependencies if "package" not in each]
+        if target["dependencies"] != dependencies:
+            base = target["settings"]["base"]
+            base["OTHER_LDFLAGS"] = " ".join([base.get("OTHER_LDFLAGS", "$(inherited)"), *link])
+
+
 def project(kind):
     import yaml  # Only this needs it.
 
@@ -57,23 +79,30 @@ def project(kind):
             path = plists / f"{name}-Info.plist"
             path.write_bytes(plistlib.dumps(written))
             target["settings"]["base"]["INFOPLIST_FILE"] = str(path)
+    use_built_packages(spec, kind)
     app = targets["HEXMobile"]
     # Assets.car and the icon come from mac-made/. Unset, XcodeGen would ask for AppIcon.
     app["settings"]["base"]["ASSETCATALOG_COMPILER_APPICON_NAME"] = ""
     # The privacy audit; linux-build.sh runs it on the assembled app.
     app.pop("postBuildScripts")
-    if kind == "simulator":
-        # xtool builds what a scheme builds, not what it tests.
-        app.pop("scheme")
-        spec["schemes"] = {"HEXMobile": {
-            "build": {"targets": {"HEXMobile": "all", "HEXMobileTests": "all"}},
-            "run": {"config": "Debug"},
-        }}
+    # A target waits until all it depends on has compiled, and the app needs nothing from its
+    # extensions until assemble puts them in it. So all three compile at once.
+    app["dependencies"] = [each for each in app["dependencies"] if not each.get("embed")]
+    # xtool builds what a scheme builds, not what it tests.
+    app.pop("scheme")
+    built = ["HEXMobile", *EXTENSIONS] + (["HEXMobileTests"] if kind == "simulator" else [])
+    spec["schemes"] = {"HEXMobile": {
+        "build": {"targets": {name: "all" for name in built}},
+        "run": {"config": "Debug", "executable": "HEXMobile"},
+    }}
     pathlib.Path("project-linux.yml").write_text(yaml.safe_dump(spec, sort_keys=False))
 
 
 def assemble(app, kind):
     app = pathlib.Path(app)
+    products = pathlib.Path("xtool/.xtool-tmp/DerivedData/Products") / PRODUCTS[kind]
+    for name in EXTENSIONS:
+        shutil.copytree(products / f"{name}.appex", app / "PlugIns" / f"{name}.appex", symlinks=True)
     shutil.copytree("mac-made/app", app, dirs_exist_ok=True)
     if kind == "simulator":
         shutil.copytree("mac-made/simulator", app, dirs_exist_ok=True)

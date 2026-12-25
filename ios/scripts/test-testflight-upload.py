@@ -88,7 +88,8 @@ class AppStoreConnect(http.server.BaseHTTPRequestHandler):
             return self.answer({
                 "data": {"type": "buildUploads", "id": "up", "attributes": {"state": state}},
                 "included": [{"type": "builds", "id": "b", "attributes": {
-                    "buildAudienceType": fake.audience, "processingState": fake.processing}}],
+                    "version": "20261223.1", "buildAudienceType": fake.audience,
+                    "processingState": fake.processing}}],
             })
         return self.answer({"errors": [{"detail": "no such call"}]}, 404)
 
@@ -139,7 +140,10 @@ class TestFlightUpload(unittest.TestCase):
             ipa.write_bytes(data)
             return self.run_script(fake, str(ipa))
 
-    def test_uploads_every_part_and_waits_for_processing(self):
+    def wait(self, fake):
+        return self.run_script(fake, "--wait", "up")
+
+    def test_uploads_every_part(self):
         fake = Fake()
         result = self.upload(fake)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -153,16 +157,23 @@ class TestFlightUpload(unittest.TestCase):
         })
         self.assertEqual(created["relationships"]["app"]["data"]["id"], "1")
         self.assertIs(bodies["PATCH", "/v1/buildUploadFiles/file"]["data"]["attributes"]["uploaded"], True)
-        self.assertIn("TestFlight has Hordex 1.2.3 (20261223.1)", result.stderr)
+        self.assertEqual(result.stdout.strip(), "up")
+
+    def test_waits_for_processing(self):
+        fake = Fake()
+        result = self.wait(fake)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call[:2] for call in fake.calls], [("GET", "/v1/buildUploads/up")] * 2)
+        self.assertIn("TestFlight has Hordex build 20261223.1", result.stderr)
 
     def test_a_rejected_build_fails_with_apples_reason(self):
         errors = [{"code": "90035", "description": "Invalid Signature."}]
-        result = self.upload(Fake(states=[{"state": "FAILED", "errors": errors}]))
+        result = self.wait(Fake(states=[{"state": "FAILED", "errors": errors}]))
         self.assertEqual(result.returncode, 1)
         self.assertIn("90035: Invalid Signature.", result.stderr)
 
     def test_a_build_that_isnt_internal_only_fails(self):
-        result = self.upload(Fake(audience="APP_STORE_ELIGIBLE"))
+        result = self.wait(Fake(audience="APP_STORE_ELIGIBLE"))
         self.assertEqual(result.returncode, 1)
         self.assertIn("APP_STORE_ELIGIBLE", result.stderr)
 
@@ -180,12 +191,12 @@ class TestFlightUpload(unittest.TestCase):
         self.assertEqual(fake.calls, [])
 
     def test_a_build_apple_marks_invalid_fails(self):
-        result = self.upload(Fake(processing="INVALID"))
+        result = self.wait(Fake(processing="INVALID"))
         self.assertEqual(result.returncode, 1)
         self.assertIn("rejected the build", result.stderr)
 
     def test_a_build_apple_never_finishes_with_fails(self):
-        result = self.upload(Fake(states=[{"state": "PROCESSING"}]))
+        result = self.wait(Fake(states=[{"state": "PROCESSING"}]))
         self.assertEqual(result.returncode, 1)
         self.assertIn("hasn't finished with the build", result.stderr)
 

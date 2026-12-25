@@ -1,0 +1,99 @@
+name: TestFlight
+
+# Signs the app the iPhone app workflow built, uploads it to TestFlight's internal testers and asks
+# Apple what became of it. Nothing is compiled here, beside the signing secrets.
+on:
+  workflow_call:
+    inputs:
+      run:
+        description: The run that has the app, sealed by ios/scripts/sealed-app.py.
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04-arm
+    environment: signed-release # Only dev can deploy to it.
+    timeout-minutes: 15
+    # One at a time, so each sees which builds are up already. One that a newer commit's build
+    # overtook uploads nothing.
+    concurrency:
+      group: ios-testflight
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      upload: ${{ steps.upload.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Choose the build number
+        id: build
+        env: &app-store-connect
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          number=$(ios/scripts/testflight-upload.py --build-number)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          [ -n "$number" ] || echo "::notice title=Nothing uploaded::TestFlight already has a build of a newer commit."
+      - name: Fetch the app
+        if: steps.build.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+          XCODE_SDK_DEPLOY_KEY: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "$(ios/scripts/sealed-app.py name)" --dir "$RUNNER_TEMP/sealed"
+          ios/scripts/sealed-app.py open "$RUNNER_TEMP/sealed/HEX.app.sealed" "$RUNNER_TEMP/app"
+      - name: Install rcodesign
+        if: steps.build.outputs.number != ''
+        env:
+          NAME: apple-codesign-0.29.0-aarch64-unknown-linux-musl
+          SHA256: 4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$NAME.tar.gz" -o rcodesign.tar.gz
+          echo "$SHA256  rcodesign.tar.gz" | sha256sum -c --quiet -
+          tar -xzf rcodesign.tar.gz "$NAME/rcodesign"
+          echo "$RUNNER_TEMP/$NAME" >> "$GITHUB_PATH"
+      - name: Sign
+        if: steps.build.outputs.number != ''
+        env:
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          APP_STORE_PROVISIONING_PROFILE_APP_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_APP_BASE64 }}
+          APP_STORE_PROVISIONING_PROFILE_KEYBOARD_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_KEYBOARD_BASE64 }}
+          APP_STORE_PROVISIONING_PROFILE_WIDGETS_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_WIDGETS_BASE64 }}
+        run: ios/scripts/sign-ipa.py "$RUNNER_TEMP/app/HEX.app" "$BUILD_NUMBER" "$RUNNER_TEMP/HEX.ipa"
+      - name: Upload to TestFlight
+        id: upload
+        if: steps.build.outputs.number != ''
+        env: *app-store-connect
+        run: |
+          id=$(ios/scripts/testflight-upload.py "$RUNNER_TEMP/HEX.ipa")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  processed:
+    needs: upload
+    if: needs.upload.outputs.upload != ''
+    runs-on: ubuntu-24.04
+    environment: signed-release
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Wait for Apple to process it
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          UPLOAD: ${{ needs.upload.outputs.upload }}
+        run: ios/scripts/testflight-upload.py --wait "$UPLOAD"

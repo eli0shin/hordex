@@ -8,6 +8,9 @@ inputs:
   deploy-key:
     description: The private half of eli0shin/xcode-sdk's read-only deploy key (XCODE_SDK_DEPLOY_KEY).
     required: true
+  kind:
+    description: What the job builds, device or simulator, for the Swift packages it can reuse.
+    required: true
 
 runs:
   using: composite
@@ -80,3 +83,15 @@ runs:
         cat Xcode.tar.zst.part-* | zstd -dq | tar -xf - -C "$RUNNER_TEMP/xcode"
         zstd -dqc XCTestAgents.tar.zst | tar -xf - -C "$RUNNER_TEMP/xcode"
         echo "XTL_XCODE_APP=$RUNNER_TEMP/xcode/Xcode.app" >> "$GITHUB_ENV"
+    - name: Which Swift packages?
+      id: packages
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+      run: cd ios && key=$(scripts/linux-packages.py key "$KIND") && echo "key=$key" >> "$GITHUB_OUTPUT"
+    # Only what linux-packages.py keeps: its build folder has Apple's modules in it.
+    - name: Restore the Swift packages
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ios/linux/packages/${{ inputs.kind }}
+        key: ios-packages-${{ inputs.kind }}-${{ steps.packages.outputs.key }}

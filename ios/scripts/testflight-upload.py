@@ -5,7 +5,8 @@ testflight-upload.py --build-number: prints the build number for the checked-out
   time, UTC, with .1, .2 and so on after it when that number is taken. So builds sort in the order
   their commits merged, whenever they are built. Prints nothing when TestFlight already has a build
   of a newer commit.
-testflight-upload.py <ipa>: uploads the build, waits for Apple to process it and fails unless Apple
+testflight-upload.py <ipa>: uploads the build and prints the upload's ID.
+testflight-upload.py --wait <upload ID>: waits for Apple to process the build and fails unless Apple
   accepts it.
 
 Environment: APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_API_ISSUER_ID and
@@ -214,8 +215,16 @@ def next_build(app, commit_time):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-") and sys.argv[1] != "--build-number":
+    waiting = len(sys.argv) == 3 and sys.argv[1] == "--wait"
+    if not waiting and (len(sys.argv) != 2 or sys.argv[1].startswith("-") and sys.argv[1] != "--build-number"):
         sys.exit(__doc__)
+    if waiting:
+        for item in wait(sys.argv[2]):
+            audience = item.get("buildAudienceType")
+            if audience != "INTERNAL_ONLY":
+                fail(f"the build is in TestFlight as {audience}, not INTERNAL_ONLY")
+            say(f"processed: TestFlight has Hordex build {item['version']}")
+        return
     if sys.argv[1] == "--build-number":
         seconds = subprocess.run(
             ["git", "show", "-s", "--format=%ct", "HEAD"], cwd=pathlib.Path(__file__).parent,
@@ -227,13 +236,8 @@ def main():
         return
     path = sys.argv[1]
     version, build = app_info(path)
-    upload_id = upload(path, find_app(BUNDLE_ID), version, build)
-    say(f"uploaded Hordex {version} ({build}); waiting for App Store Connect to process it")
-    for item in wait(upload_id):
-        audience = item.get("buildAudienceType")
-        if audience != "INTERNAL_ONLY":
-            fail(f"the build is in TestFlight as {audience}, not INTERNAL_ONLY")
-    say(f"processed: TestFlight has Hordex {version} ({build})")
+    print(upload(path, find_app(BUNDLE_ID), version, build))
+    say(f"uploaded Hordex {version} ({build})")
 
 
 if __name__ == "__main__":
