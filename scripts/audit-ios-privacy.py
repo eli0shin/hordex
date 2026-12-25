@@ -126,6 +126,8 @@ def main():
         print("Binary gate NOT run (--source-only).")
         return
 
+    # Linux's own nm can't read an iPhone binary; LLVM's can.
+    nm = "nm" if sys.platform == "darwin" else "llvm-nm"
     app = pathlib.Path(args[0])
     assert app.is_dir() and app.suffix == ".app", "Pass the built public HEX.app"
     info = plistlib.loads((app / "Info.plist").read_bytes())
@@ -137,7 +139,7 @@ def main():
         plist = plistlib.loads((bundle / "Info.plist").read_bytes())
         executable = bundle / plist["CFBundleExecutable"]
         assert executable.is_file(), "Missing executable"
-        symbols = subprocess.run(["nm", "-a", str(executable)], capture_output=True, check=True).stdout
+        symbols = subprocess.run([nm, "-a", str(executable)], capture_output=True, check=True).stdout
         strings = subprocess.check_output(["strings", "-a", str(executable)])
         assert not re.search(FORBIDDEN.encode(), symbols + strings), f"Research binary leakage in {bundle.name}"
         for path in bundle.rglob("*"):

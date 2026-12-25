@@ -1,7 +1,7 @@
 name: iPhone app
 
-# Builds and tests the iPhone app on every pull request that changes it. When one merges to
-# dev, the same tests run again and then a signed build goes to TestFlight's internal testers.
+# Builds and tests the iPhone app on every pull request that changes it, all on Linux. When one
+# merges to dev, the same runs again and the build goes to TestFlight's internal testers.
 on:
   pull_request:
     paths: &paths
@@ -12,6 +12,7 @@ on:
       - src/dictation/cleanup/v2/fixtures/**
       - tests/fixtures/hex-words/**
       - tests/fixtures/vocabulary/audio/term-hex-1.wav
+      - .github/actions/ios-linux/**
       - .github/workflows/ios.yml
   push:
     branches: [dev]
@@ -21,19 +22,30 @@ on:
 permissions:
   contents: read
 
-# Runs on dev go one at a time in merge order, tests included, and none is dropped: the newest
-# build on TestFlight is always the newest merge. Pull requests don't wait for each other.
+# Runs on dev go one at a time in merge order, tests included, and none is dropped: every merge
+# gets its build. Pull requests don't wait for each other.
 concurrency:
   group: ios-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
   cancel-in-progress: false
   queue: max
 
-env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-
 jobs:
+  # Needs no secrets, so it also checks pull requests from forks, which get none.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Are the parts made on a Mac up to date?
+        run: ios/scripts/mac-made.sh --check
+      - name: Test the TestFlight upload
+        run: ios/scripts/test-testflight-upload.py
+
   test:
-    runs-on: xcode-27
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     concurrency:
       group: ios-test-${{ github.event.pull_request.number || github.run_id }}
@@ -42,59 +54,96 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install the Metal toolchain
-        run: xcodebuild -downloadComponent MetalToolchain
-      - name: Generate the project
-        run: ios/ci_scripts/ci_post_clone.sh
-      - name: Audit the public privacy boundary
-        run: scripts/audit-ios-privacy.sh --source-only
-      - name: Build and test
-        working-directory: ios
-        run: |
-          xcodebuild test -project HEXMobile.xcodeproj -scheme HEXMobile \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
-            -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
-            -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
-      - if: failure()
+      - uses: ./.github/actions/ios-linux
+        with:
+          deploy-key: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+      - name: Build for the simulator
+        run: ios/scripts/linux-build.sh simulator "$RUNNER_TEMP/app"
+      # Installs it and runs nothing, so it uploads nothing. Its cache holds only its own release.
+      - name: Install Frostline
+        uses: crowd-volt/frostline@ab05b1d1733e867c6fcd86085d229babbe95edae # v0.2.0
+        with:
+          version: v0.2.0
+          comment: "false"
+          xctest-platform: ${{ env.XTL_XCODE_APP }}/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer
+      - name: Test
+        run: ios/scripts/linux-test.sh "$RUNNER_TEMP/app" "$RUNNER_TEMP/tests"
+      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ios-tests-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/tests.xcresult
+          path: ${{ runner.temp }}/tests/junit.xml
           if-no-files-found: ignore
 
-  testflight:
-    needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
-    runs-on: xcode-27
-    environment: signed-release # Only dev can deploy to it.
-    timeout-minutes: 90
+  build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    concurrency:
+      group: ios-build-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install the Metal toolchain
-        run: xcodebuild -downloadComponent MetalToolchain
-      - name: Generate the project
-        run: ios/ci_scripts/ci_post_clone.sh
-      - name: Build and sign
+      - uses: ./.github/actions/ios-linux
+        with:
+          deploy-key: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+      - name: Build for iPhone
+        run: ios/scripts/linux-build.sh device "$RUNNER_TEMP/app"
+
+  # Builds the app itself rather than taking it from another job: artifacts here are public, and
+  # the app has pieces of Apple's SDK linked in.
+  testflight:
+    needs: [check, test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04-arm
+    environment: signed-release # Only dev can deploy to it.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Choose the build number
+        id: build
+        env: &app-store-connect
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: |
+          number=$(ios/scripts/testflight-upload.py --build-number)
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          [ -n "$number" ] || echo "::notice title=Nothing uploaded::TestFlight already has a build of a newer commit."
+      - if: steps.build.outputs.number != ''
+        uses: ./.github/actions/ios-linux
+        with:
+          deploy-key: ${{ secrets.XCODE_SDK_DEPLOY_KEY }}
+      - name: Build for iPhone
+        if: steps.build.outputs.number != ''
+        run: ios/scripts/linux-build.sh device "$RUNNER_TEMP/app"
+      - name: Install rcodesign
+        if: steps.build.outputs.number != ''
         env:
+          NAME: apple-codesign-0.29.0-aarch64-unknown-linux-musl
+          SHA256: 4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$NAME.tar.gz" -o rcodesign.tar.gz
+          echo "$SHA256  rcodesign.tar.gz" | sha256sum -c --quiet -
+          tar -xzf rcodesign.tar.gz "$NAME/rcodesign"
+          echo "$RUNNER_TEMP/$NAME" >> "$GITHUB_PATH"
+      - name: Sign
+        if: steps.build.outputs.number != ''
+        env:
+          BUILD_NUMBER: ${{ steps.build.outputs.number }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_BASE64 }}
           APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
           APP_STORE_PROVISIONING_PROFILE_APP_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_APP_BASE64 }}
           APP_STORE_PROVISIONING_PROFILE_KEYBOARD_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_KEYBOARD_BASE64 }}
           APP_STORE_PROVISIONING_PROFILE_WIDGETS_BASE64: ${{ secrets.APP_STORE_PROVISIONING_PROFILE_WIDGETS_BASE64 }}
-        run: ios/scripts/testflight-ipa.sh "$RUNNER_TEMP/testflight"
-      # --wait fails the job when Apple rejects the build after the upload.
+        run: ios/scripts/sign-ipa.py "$RUNNER_TEMP/app/HEX.app" "$BUILD_NUMBER" "$RUNNER_TEMP/HEX.ipa"
       - name: Upload to TestFlight
-        env:
-          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
-        run: |
-          key="$RUNNER_TEMP/app-store-connect.p8"
-          trap 'rm -f "$key"' EXIT
-          (umask 077 && printf '%s\n' "$APP_STORE_CONNECT_API_KEY_P8" > "$key")
-          xcrun altool --upload-package "$RUNNER_TEMP/testflight/HEX.ipa" --wait \
-            --api-key "$APP_STORE_CONNECT_API_KEY_ID" --api-issuer "$APP_STORE_CONNECT_API_ISSUER_ID" \
-            --p8-file-path "$key"
+        if: steps.build.outputs.number != ''
+        env: *app-store-connect
+        run: ios/scripts/testflight-upload.py "$RUNNER_TEMP/HEX.ipa"

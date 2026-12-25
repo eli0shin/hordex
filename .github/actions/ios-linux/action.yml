@@ -1,0 +1,82 @@
+name: ios-linux
+description: >
+  What an arm64 Ubuntu 24.04 job needs to build the iPhone app: Swift, XcodeGen, xtool and the part
+  of Xcode xtool builds with, from the private eli0shin/xcode-sdk. Hordex is public, so nothing from
+  that repository may be cached, uploaded or printed.
+
+inputs:
+  deploy-key:
+    description: The private half of eli0shin/xcode-sdk's read-only deploy key (XCODE_SDK_DEPLOY_KEY).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install packages
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+          binutils gnupg2 libcurl4-openssl-dev libedit2 libncurses-dev libpython3-dev libsqlite3-0 \
+          libxml2-dev libz3-dev llvm pkg-config python3-yaml tzdata zip zstd > /dev/null
+    - name: Install Swift and xtool
+      shell: bash
+      env:
+        # Xcode's Swift version. Move it together with XCODE_SDK below.
+        SWIFT: 6.4.4
+        SWIFT_SHA256: 7c3c966b31d94e26f526cf47d930b2915f7c1019e1090a84051b02eae689c211
+        XTOOL: 2.0.0-beta.5-eli.2
+        XTOOL_SHA256: 9d55279dfa16193830a5ff6e873993ac66ec0191cb3202937cc132971b9ec2fc
+      run: |
+        tools=$RUNNER_TEMP/ios-tools
+        mkdir -p "$tools/bin" "$tools/swift"
+        cd "$tools"
+        fetch() { # <url> <sha256> <file>
+          curl -fsSL --retry 3 "$1" -o "$3"
+          echo "$2  $3" | sha256sum -c --quiet -
+        }
+        fetch "https://download.swift.org/swift-$SWIFT-release/ubuntu2404-aarch64/swift-$SWIFT-RELEASE/swift-$SWIFT-RELEASE-ubuntu24.04-aarch64.tar.gz" "$SWIFT_SHA256" swift.tar.gz
+        tar -xzf swift.tar.gz -C swift --strip-components=1
+        fetch "https://github.com/eli0shin/xtool/releases/download/$XTOOL/xtool-$XTOOL-linux-aarch64.tar.gz" "$XTOOL_SHA256" xtool.tar.gz
+        tar -xzf xtool.tar.gz
+        rm swift.tar.gz xtool.tar.gz
+        ln -s "$tools/xtool/AppRun" bin/xtool
+        { echo "$tools/bin"; echo "$tools/swift/usr/bin"; } >> "$GITHUB_PATH"
+    - name: Restore XcodeGen
+      id: xcodegen
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/xcodegen
+        key: xcodegen-2.49.1-swift-6.4.4-${{ runner.arch }}
+    - name: Build XcodeGen
+      if: steps.xcodegen.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        source=$RUNNER_TEMP/xcodegen-source
+        git init -q "$source"
+        git -C "$source" fetch -q --depth 1 https://github.com/yonaskolb/XcodeGen 9a5e725b6f576216344d5d8f90e3ecab26672501 # 2.49.1
+        git -C "$source" checkout -q FETCH_HEAD
+        swift build --package-path "$source" -c release --product xcodegen --static-swift-stdlib
+        mkdir -p ~/xcodegen
+        cp -R "$source"/.build/release/{xcodegen,*.bundle} ~/xcodegen/
+        rm -rf "$source"
+    - name: Fetch the Xcode SDK
+      shell: bash
+      env:
+        XCODE_SDK: 27.3-27C47
+        XCODE_SDK_DEPLOY_KEY: ${{ inputs.deploy-key }}
+      run: |
+        ln -s ~/xcodegen/xcodegen "$RUNNER_TEMP/ios-tools/bin/xcodegen"
+        [ -n "$XCODE_SDK_DEPLOY_KEY" ] || { echo "::error::XCODE_SDK_DEPLOY_KEY is not set"; exit 1; }
+        key=$RUNNER_TEMP/xcode-sdk-key clone=$RUNNER_TEMP/xcode-sdk
+        trap 'rm -rf "$key" "$clone"' EXIT
+        (umask 077 && printf '%s\n' "$XCODE_SDK_DEPLOY_KEY" > "$key")
+        export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+        git clone -q --depth 1 --filter=blob:none --sparse git@github.com:eli0shin/xcode-sdk.git "$clone"
+        git -C "$clone" sparse-checkout set "$XCODE_SDK"
+        cd "$clone/$XCODE_SDK"
+        sha256sum -c --quiet SHA256SUMS
+        mkdir "$RUNNER_TEMP/xcode"
+        cat Xcode.tar.zst.part-* | zstd -dq | tar -xf - -C "$RUNNER_TEMP/xcode"
+        zstd -dqc XCTestAgents.tar.zst | tar -xf - -C "$RUNNER_TEMP/xcode"
+        echo "XTL_XCODE_APP=$RUNNER_TEMP/xcode/Xcode.app" >> "$GITHUB_ENV"

@@ -9,17 +9,47 @@ How Hordex reaches TestFlight, then how Hex does.
 Every merge to `dev` that changes the iPhone app uploads a build to
 [Hordex's TestFlight](https://appstoreconnect.apple.com/apps/6852012601/testflight/ios), where the
 internal group **Testers** gets it by itself. The **iPhone app** workflow
-(`.github/workflows/ios.yml`) runs the unit tests, then `scripts/testflight-ipa.sh` archives and
-signs the app, keyboard and widgets, then `altool` uploads the build and waits for Apple to
-process it. To upload `dev` again, run the workflow by hand on `dev`.
+(`.github/workflows/ios.yml`) does it all on Linux:
 
-- The version stays at `MARKETING_VERSION`; the build number is the build's UTC time.
-- Builds are marked for internal testing only, so they can't go to external testers or the App Store.
-- The workflow names its Xcode version and simulator. Move both together.
-- The secrets are in the `signed-release` environment, which only `dev` can deploy to: the App
+- On a pull request, `build` compiles the app, keyboard and widgets with
+  [xtool](https://github.com/eli0shin/xtool) (`scripts/linux-build.sh`), and `test` runs the unit tests
+  in [Frostline](https://github.com/Crowd-Volt/frostline), Apple's iOS 26.5 simulator on Linux
+  (`scripts/linux-test.sh`).
+- On `dev`, `test` runs again. Then `testflight` builds the app the same way, signs it
+  (`scripts/sign-ipa.py`), uploads it and asks Apple what became of it
+  (`scripts/testflight-upload.py`). It fails when Apple rejects the build.
+
+What to know:
+
+- **Build number:** the commit's time, UTC, so builds sort in the order their commits merged. Once a
+  newer commit's build is up, running an older commit's job again uploads nothing. To upload `dev`
+  again, run the workflow by hand on `dev`; the number gets `.1`, `.2` and so on. The version stays at
+  `MARKETING_VERSION`.
+- **Internal only:** builds are marked for internal testing, so they can't go to external testers or
+  the App Store.
+- **Parts made on a Mac:** `mac-made/` holds what only Apple's tools can make: the compiled shader, the
+  icon and images, and the App Intents and Siri data. The `check` job fails when something they are made
+  from has changed. `scripts/mac-made.sh` remakes them on a Mac; commit the result.
+- **Xcode's SDK** comes from the private `eli0shin/xcode-sdk` with a read-only deploy key, the
+  `XCODE_SDK_DEPLOY_KEY` repository secret. Hordex is public, so nothing from there may reach a cache, an
+  artifact or a log. GitHub gives pull requests from forks no secrets, so they run `check` alone.
+- **A new Xcode:** put its files in `eli0shin/xcode-sdk` (its README says how), then set `XCODE_SDK` and
+  `SWIFT` in `.github/actions/ios-linux/action.yml` and run `scripts/mac-made.sh`.
+- **Skipped tests:** `scripts/frostline-skips.txt` names the tests that can't pass in Frostline and why.
+  `xcodebuild test` on a Mac runs them all.
+- **Signing secrets** are in the `signed-release` environment, which only `dev` can deploy to: the App
   Store Connect API key, the Apple Distribution certificate, and an App Store profile each for the
   app, keyboard and widgets. The certificate and profiles expire on 2027-12-24. A new capability on
-  a target needs a new profile for it.
+  a target needs a new profile for it, and a new extension also a line in `scripts/sign-ipa.py`.
+- **Crash reports** from these builds don't name functions: xtool makes no symbol files.
+
+To upload from a Mac with Xcode instead, with the same secrets in the environment:
+
+```sh
+ios/ci_scripts/ci_post_clone.sh
+ios/scripts/testflight-ipa.sh /tmp/hordex "$(ios/scripts/testflight-upload.py --build-number)"
+ios/scripts/testflight-upload.py /tmp/hordex/HEX.ipa
+```
 
 ## Hex
 

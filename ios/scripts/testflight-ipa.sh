@@ -1,7 +1,8 @@
 #!/bin/bash
-# testflight-ipa.sh <out>: archives Hordex, signs it for App Store Connect and writes
-# <out>/HEX.ipa. Run ci_scripts/ci_post_clone.sh first. The certificate lives in a keychain
-# made for this run; it and the profiles are gone when the script exits.
+# testflight-ipa.sh <out> <build number>: archives Hordex with Xcode, signs it for App Store
+# Connect and writes <out>/HEX.ipa. CI builds on Linux instead (linux-build.sh); this is for
+# uploading by hand (docs/releasing.md). Run ci_scripts/ci_post_clone.sh first. The certificate
+# lives in a keychain made for this run; it and the profiles are gone when the script exits.
 #
 # Environment: APPLE_TEAM_ID, APPLE_DISTRIBUTION_CERTIFICATE_BASE64 (a .p12),
 # APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD, and an App Store profile per target in
@@ -10,7 +11,8 @@ set -euo pipefail
 
 die() { echo "testflight-ipa: $*" >&2; exit 1; }
 
-[ $# = 1 ] || { echo "usage: $0 <out>" >&2; exit 2; }
+[ $# = 2 ] && [ -n "$2" ] || { echo "usage: $0 <out> <build number>" >&2; exit 2; }
+build_number=$2
 for name in APPLE_TEAM_ID APPLE_DISTRIBUTION_CERTIFICATE_BASE64 APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD \
   APP_STORE_PROVISIONING_PROFILE_{APP,KEYBOARD,WIDGETS}_BASE64; do
   [ -n "${!name:-}" ] || die "$name is not set"
@@ -67,12 +69,11 @@ keyboard_profile=$uuid
 install_profile APP_STORE_PROVISIONING_PROFILE_WIDGETS_BASE64 $bundle.widgets
 widgets_profile=$uuid
 
-# App Store Connect wants a higher build number every time, so it is the UTC time. These
-# settings reach every target, FluidAudio's too: each picks its own profile by target name.
+# These settings reach every target, FluidAudio's too: each picks its own profile by target name.
 xcodebuild archive -project HEXMobile.xcodeproj -scheme HEXMobile -configuration Release \
   -destination generic/platform=iOS -archivePath "$tmp/HEX.xcarchive" \
   -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
-  CURRENT_PROJECT_VERSION="$(date -u +%Y%m%d.%H%M%S)" \
+  CURRENT_PROJECT_VERSION="$build_number" \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
   PROVISIONING_PROFILE_SPECIFIER='$(HORDEX_PROFILE_$(TARGET_NAME))' \
   HORDEX_PROFILE_HEXMobile="$app_profile" \
