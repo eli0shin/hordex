@@ -2,7 +2,28 @@
 
 Part of [Hex for iPhone](../README.md).
 
-Versions, tags and the Xcode Cloud workflow that ships Hex to TestFlight.
+How Hordex reaches TestFlight, then how Hex does.
+
+## Hordex
+
+Every merge to `dev` that changes the iPhone app uploads a build to
+[Hordex's TestFlight](https://appstoreconnect.apple.com/apps/6852012601/testflight/ios), where the
+internal group **Testers** gets it by itself. The **iPhone app** workflow
+(`.github/workflows/ios.yml`) runs the unit tests, then `scripts/testflight-ipa.sh` archives and
+signs the app, keyboard and widgets, then `altool` uploads the build and waits for Apple to
+process it. To upload `dev` again, run the workflow by hand on `dev`.
+
+- The version stays at `MARKETING_VERSION`; the build number is the build's UTC time.
+- Builds are marked for internal testing only, so they can't go to external testers or the App Store.
+- The workflow names its Xcode version and simulator. Move both together.
+- The secrets are in the `signed-release` environment, which only `dev` can deploy to: the App
+  Store Connect API key, the Apple Distribution certificate, and an App Store profile each for the
+  app, keyboard and widgets. The certificate and profiles expire on 2027-12-24. A new capability on
+  a target needs a new profile for it.
+
+## Hex
+
+None of this runs for Hordex; it is Hex's own release process.
 
 [Hex Mobile in App Store Connect](https://appstoreconnect.apple.com/apps/6836837368/testflight/ios)
 uses Anomaly's signing team. The GitHub **Release Hex Mobile** workflow checks
