@@ -21,3 +21,7 @@ __pycache__/
 /.render
 /captures
 /ios/scripts/.build-german-capitals/
+/ios/linux/
+/ios/project-linux.yml
+/ios/xtool/
+/ios/xtool.yml

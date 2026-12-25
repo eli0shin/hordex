@@ -55,7 +55,8 @@ xcodebuild test -project HEXMobile.xcodeproj -scheme HEXMobile -destination "id=
 ```
 
 The **iPhone app** workflow (`.github/workflows/ios.yml`) builds the app and runs these tests on
-every pull request that changes it. The emoji index files are generated and committed: after
+Linux for every pull request that changes it, except the few that `scripts/frostline-skips.txt`
+names ([releasing](docs/releasing.md)). The emoji index files are generated and committed: after
 changing `scripts/emoji-aliases-en.txt` or the sources, run
 `scripts/build-emoji-data.py`.
 

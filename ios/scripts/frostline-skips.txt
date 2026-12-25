@@ -1,0 +1,15 @@
+# Unit tests that can't pass in Frostline, where CI runs them (linux-test.sh). One to a line,
+# Class/method: why. All of them pass in Apple's simulator with `xcodebuild test`.
+
+# Frostline has iOS 26.5 only.
+FullKeyboardSettingsTests/testNumberPadSitsOnApplesColumnsInTheLetterKeysBand: it checks iOS 27's key height, and Hex draws iOS 26's keys 1 pt taller
+
+# Frostline's Core Audio.
+StreamingAudioResamplerTests/testFastPathBypassesDuplicateFullFileAllocationOn16kHzWAVAndFallsBackOn48kHz: AVAudioFile can't read or write files there
+StreamingAudioResamplerTests/testFlushBehaviorOnShortAnd60SecondBuffersViaKeyboardPCMFile: AVAudioFile can't read or write files there
+StreamingAudioResamplerTests/testMultiChannelDownmixPreservesRightAndDiscreteChannelsInStreamAndFiles: AVAudioFile can't read or write files there
+StreamingAudioResamplerTests/testNonPCMCompressedAndTruncatedFilesLoadCleanlyViaCohereFrontend: AVAudioFile can't read or write files there
+
+# Time limits that a runner emulating the simulator misses.
+CleanupV3Tests/testEngineTimeoutBudgetAndConsistentCleanupTaggerSettingsGating: a 5 ms budget has to end before an 80 ms sleep does
+TypingLogTests/testLoggingOverheadAndSize: logging a tap has to take under 0.5 ms
