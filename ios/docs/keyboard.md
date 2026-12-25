@@ -920,7 +920,7 @@ autocomplete) commits each jamo, so syllables don't join there. Korean has no ac
 holds, spelling dictionary, autocorrect, word suggestions or typing model, and with
 the experiment off the language isn't listed, Automatic never picks it, and a stored "ko" is
 ignored. Unit tests only (`HangulComposerTests`, `HangulKeyboardTests`,
-`KoreanKeyboardGatingTests`): no CI compiles the iOS targets and no device run checks it.
+`KoreanKeyboardGatingTests`): no device run checks it.
 
 ## Layout per language (Settings › Keyboard › Languages › Layout)
 
@@ -1288,8 +1288,8 @@ with the Hex key beside space there isn't room, so they're skipped). They type `
 with shift on too (they have no shifted symbols). The 123 and #+= pages, a URL, email or web
 search field (each keeps its own `.`, so there is never a second one), an iPad, and English's Dvorak letters while Dvorak
 punctuation puts both on row 1 are unchanged. Off, every layout is key for key the one it
-was. Unit tests only (`KeyboardLayoutTests`, `FullKeyboardEngineTests`): no CI compiles the
-iOS targets, and no physical iPhone run checks it.
+was. Unit tests only (`KeyboardLayoutTests`, `FullKeyboardEngineTests`): no physical iPhone
+run checks it.
 
 ## Punctuation on the period key (full keyboard, iPhone, Settings › Labs)
 
@@ -1304,8 +1304,8 @@ middle. The key is whichever period the letters page draws: the one beside the s
 Comma and period keys on, the web search field's own, or English Dvorak's on row 1 while
 Dvorak punctuation is on. The 123 and #+= pages keep their own lists (`?` and `!` have keys
 of their own there), and so does every letter. Off, every key holds exactly what it held.
-Unit tests only (`KeyboardLayoutTests`, `FullKeyboardEngineTests`): no CI compiles the iOS
-targets, and no physical iPhone run checks it.
+Unit tests only (`KeyboardLayoutTests`, `FullKeyboardEngineTests`): no physical iPhone run
+checks it.
 
 ## Numbers on row 1 (full keyboard, iPhone, Settings › Labs)
 
@@ -1328,8 +1328,8 @@ past half way. Row 1 has to be ten letters: Deutsch (`ü` makes it eleven), Ру
 its own rows; the Duo folded, the floating iPad, the number pad and the dictation bar draw
 the same keys either way. Off, every key is exactly the one it was. Unit tests only
 (`KeyboardLayoutTests.testIPhoneRowOneNumbersAreTheTopRowsDigitsOnly`,
-`FullKeyboardEngineTests.testPhoneRowOneNumbers`): no CI compiles the iOS targets, no simulator
-or iPhone run checks the drawing, and the callout-then-pull case is the engine's only.
+`FullKeyboardEngineTests.testPhoneRowOneNumbers`): no simulator or iPhone
+run checks the drawing, and the callout-then-pull case is the engine's only.
 
 ## Word suggestions (full keyboard)
 
@@ -1707,8 +1707,8 @@ landed types it. The cell under the finger when the callout opened is remembered
 where sliding picks that one as before; letting go far below still cancels, and another key
 going down while the callout is held commits the preselection. Only letters: the 123 and
 #+= pages' held symbols, and the mark keys ˇ and ʼ, keep the key's own selected. Off, the
-callout opens on the key's own letter. Unit tests only (`FullKeyboardEngineTests`): no CI
-compiles the iOS targets, and no physical iPhone run checks it.
+callout opens on the key's own letter. Unit tests only (`FullKeyboardEngineTests`): no
+physical iPhone run checks it.
 
 ## Emoji shortcodes (full keyboard, Settings › Labs)
 
@@ -1732,8 +1732,7 @@ complete: `:heart:`, `:joy:` and `:tada:` are keywords in the data and stay text
 adding them needs more aliases and a regenerated index, which
 `scripts/build-emoji-data.py` can't make from the repo alone (it downloads Unicode's
 emoji-test.txt 18.0 and CLDR 49, and no copy is checked in). Unit tests only
-(`EmojiShortcodeTests`): no CI compiles the iOS targets, and no physical iPhone run checks
-it.
+(`EmojiShortcodeTests`): no physical iPhone run checks it.
 
 ## Emoji (Settings › Keyboard › Emoji key and Emoji suggestions, for the full keyboard)
 

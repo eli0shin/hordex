@@ -21,6 +21,13 @@ on:
 permissions:
   contents: read
 
+# Runs on dev go one at a time in merge order, tests included, and none is dropped: the newest
+# build on TestFlight is always the newest merge. Pull requests don't wait for each other.
+concurrency:
+  group: ios-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+  queue: max
+
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
@@ -61,11 +68,6 @@ jobs:
     runs-on: xcode-27
     environment: signed-release # Only dev can deploy to it.
     timeout-minutes: 90
-    # One at a time, and none dropped: every merge gets its build.
-    concurrency:
-      group: ios-testflight
-      cancel-in-progress: false
-      queue: max
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
