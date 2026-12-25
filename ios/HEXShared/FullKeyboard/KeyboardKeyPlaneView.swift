@@ -144,10 +144,15 @@ final class KeyboardKeyPlaneView: UIView {
                 guard showGlyphs() else { continue }
                 if let upper = key.shifted, let lower = key.character, layout.metrics.pad?.isDocked == true {
                     // The docked iPad's two-symbol keys: the shifted one over the one typed, as Apple's.
-                    let font = UIFont.systemFont(ofSize: 18, weight: .regular)
+                    // Pulled, the upper one slides to the middle at a symbol's size as the lower fades.
+                    let p = flickPull(of: key)
                     let half = labelFrame.height / 2
-                    drawText(upper, in: CGRect(x: labelFrame.minX, y: labelFrame.minY + 0.2 * half, width: labelFrame.width, height: half), font: font, color: palette.keyText)
-                    drawText(lower, in: CGRect(x: labelFrame.minX, y: labelFrame.midY - 0.2 * half, width: labelFrame.width, height: half), font: font, color: palette.keyText)
+                    let upperY = labelFrame.minY + (0.2 + 0.3 * p) * half
+                    drawText(upper, in: CGRect(x: labelFrame.minX, y: upperY, width: labelFrame.width, height: half), font: .systemFont(ofSize: 18 + 3 * p, weight: .regular), color: palette.keyText)
+                    if p < 1 {
+                        let lowerY = labelFrame.midY - (0.2 - 0.3 * p) * half
+                        drawText(lower, in: CGRect(x: labelFrame.minX, y: lowerY, width: labelFrame.width, height: half), font: .systemFont(ofSize: 18, weight: .regular), color: palette.keyText.withAlphaComponent(max(0, 1 - 2 * p)))
+                    }
                     continue
                 }
                 if let flick = key.flick, layout.flicksHere {
@@ -334,6 +339,13 @@ final class KeyboardKeyPlaneView: UIView {
         }
     }
 
+    /// How far a pull has brought `key`'s flick character, 0 to 1; with Reduce Motion it jumps
+    /// half way.
+    private func flickPull(of key: KeyboardKey) -> CGFloat {
+        let pulled = engine.touches.values.first { $0.key.kind == key.kind && $0.flick != nil }?.flick ?? 0
+        return UIAccessibility.isReduceMotionEnabled ? (pulled >= KeyboardFlicks.commitProgress ? 1 : 0) : pulled
+    }
+
     /// A key with a flick (`KeyboardFlicks`). On a docked iPad, as Apple's draws it (iPad mini,
     /// iPadOS 27.2): the flick character about 12.5 pt high, grey, centred 14.5 pt below a 55.5 pt
     /// keycap's top, and the label 11 pt below the middle. Pulled, the character slides to the
@@ -344,8 +356,7 @@ final class KeyboardKeyPlaneView: UIView {
     /// middle: the letter keeps its own size and place, the digit sits small above it, and a pull
     /// brings the digit down over the letter, which fades, to Apple's flick sizes for a 43 pt key.
     private func drawFlickKey(_ key: KeyboardKey, flick: String, in frame: CGRect, isLandscape: Bool, labelScale: CGFloat) {
-        let pulled = engine.touches.values.first { $0.key.kind == key.kind && $0.flick != nil }?.flick ?? 0
-        let p = UIAccessibility.isReduceMotionEnabled ? (pulled >= KeyboardFlicks.commitProgress ? 1 : 0) : pulled
+        let p = flickPull(of: key)
         let size: CGFloat
         let centre: CGFloat
         if engine.layout.metrics.pad?.isDocked == true {

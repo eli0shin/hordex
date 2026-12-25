@@ -4,18 +4,22 @@ import CoreGraphics
 /// Numbers on row 1: a key pulled down types the character over its letter.
 @MainActor
 extension FullKeyboardEngine {
+    /// Whether a finger at `point` pulls its key down for the character over its letter: it has
+    /// gone down more than across, or did before. Neither a swipe nor a slide onto the space bar
+    /// takes such a touch.
+    func isFlick(_ touch: ActiveTouch, at point: CGPoint) -> Bool {
+        guard layout.flicksHere, !touch.committed, touch.key.flick != nil, activeAccentMenu == nil else { return false }
+        let dy = point.y - touch.startPoint.y
+        return touch.flick != nil || (dy > 4 && dy > abs(point.x - touch.startPoint.x))
+    }
+
     /// A move of a key that flicks: once the finger has gone down more than across, the touch
     /// keeps its key (no slide to the key below, no swipe) and its pull is tracked. False for
     /// every other touch, which moves as before. On an iPhone the accent callout a hold opened
     /// has already closed for the pull (`touchMoved`, step 1), so the digit can go in.
     func moveFlick(_ touch: inout ActiveTouch, id: Int, to point: CGPoint) -> Bool {
-        guard layout.flicksHere, !touch.committed, touch.key.flick != nil, activeAccentMenu == nil else { return false }
-        let dy = point.y - touch.startPoint.y
-        let dx = abs(point.x - touch.startPoint.x)
-        if touch.flick == nil {
-            guard dy > 4, dy > dx else { return false }
-        }
-        let progress = KeyboardFlicks.progress(pull: dy)
+        guard isFlick(touch, at: point) else { return false }
+        let progress = KeyboardFlicks.progress(pull: point.y - touch.startPoint.y)
         guard progress != touch.flick else {
             touches[id] = touch
             return true
