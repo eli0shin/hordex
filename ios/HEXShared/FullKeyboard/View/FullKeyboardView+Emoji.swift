@@ -240,6 +240,7 @@ extension FullKeyboardView {
         suspendedTypingLog = engine.typingLog
         engine.typingLog = nil
         routedTarget.query = ""
+        syncBar()
         panel.isHidden = true
 
         let field = EmojiSearchField()
@@ -290,6 +291,7 @@ extension FullKeyboardView {
     func endEmojiSearch() {
         guard routedTarget.isSearching else { return }
         routedTarget.query = nil
+        syncBar()
         plane.cancelAllTouches()
         engine.typingLog = suspendedTypingLog
         suspendedTypingLog = nil
@@ -315,7 +317,7 @@ extension FullKeyboardView {
         let m = layout.metrics
         if let panel = emojiPanel {
             panel.frame = routedTarget.isSearching ? content : bounds
-            panel.metrics = m
+            panel.metrics = m.forPanel
             panel.horizontalInset = layout.horizontalInset
             panel.lettersTitle = layout.language.lettersKeyLabel
             // The panel covers the keyboard while it shows, so the emoji key's keycap sits in

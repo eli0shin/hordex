@@ -37,6 +37,19 @@ struct FullKeyboardSnapshotStage: View {
         argument(after: "--emoji-query") ?? "heart"
     }
 
+    /// `--no-suggestions`: a field that gets none, as a terminal's, so the keyboard has no bar.
+    static var noSuggestions: Bool { ProcessInfo.processInfo.arguments.contains("--no-suggestions") }
+
+    /// The height the keyboard asks for on this simulator's screen, the Duo's postures included.
+    @MainActor private var keyboardHeight: CGFloat {
+        let settings = FullKeyboardSettings()
+        let posture = KeyboardPosture.current(screenSize: UIScreen.main.bounds.size, isFoldable: FullKeyboardView.isFoldable)
+        return KeyboardLayout.height(
+            for: .portrait, posture: posture, numberRow: settings.numberRow,
+            joinsUnfoldedKeyboard: settings.joinsKeyboardWhenUnfolded, showsBar: !Self.noSuggestions
+        )
+    }
+
     static func argument(after flag: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         guard let idx = args.firstIndex(of: flag), idx + 1 < args.count else { return nil }
@@ -50,10 +63,6 @@ struct FullKeyboardSnapshotStage: View {
         }
         let value = args[idx + 1]
         guard value.hasPrefix("full-keyboard-") else { return nil }
-        if let p = args.firstIndex(of: "--hex-placement"), p + 1 < args.count,
-           let placement = HexKeyPlacement(rawValue: args[p + 1]) {
-            HexKeyPlacement.current = placement
-        }
         return value
     }
 
@@ -272,11 +281,13 @@ struct FullKeyboardSnapshotStage: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
             FullKeyboardFixture(state: state, draft: draft, darkKeyboard: darkApp || darkField)
-                .frame(height: KeyboardLayout.height(for: .portrait, numberRow: FullKeyboardSettings().numberRow)
+                .frame(height: keyboardHeight
                     + (state == "emoji-search" ? KeyboardMetrics.for(.portrait).stripHeight : 0)
                     // `--short-by 20`: a view shorter than the keyboard asks for, as iOS gives in Spotlight.
                     - (Self.argument(after: "--short-by").flatMap(Double.init).map { CGFloat($0) } ?? 0))
                 .background(Color(uiColor: backdrop).ignoresSafeArea(edges: .bottom))
+                // iOS gives a keyboard the Duo's whole outer screen, under the clock at its side too.
+                .ignoresSafeArea(edges: .horizontal)
         }
         .background(canvas.ignoresSafeArea())
         .preferredColorScheme(darkApp ? .dark : .light)
@@ -298,6 +309,7 @@ private struct FullKeyboardFixture: UIViewRepresentable {
 
         init(draft: String, darkKeyboard: Bool) {
             target = FixtureTextTarget(text: draft, appearance: darkKeyboard ? .dark : .light)
+            if FullKeyboardSnapshotStage.noSuggestions { target.autocorrectionType = .no }
         }
     }
 

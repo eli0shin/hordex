@@ -199,7 +199,7 @@ extension FullKeyboardView {
         guard let panel = clipboardPanel else { return }
         let layout = engine.layout
         panel.frame = bounds
-        panel.metrics = layout.metrics
+        panel.metrics = layout.metrics.forPanel
         panel.horizontalInset = layout.horizontalInset
     }
 

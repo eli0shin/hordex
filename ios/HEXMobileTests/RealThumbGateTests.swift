@@ -545,10 +545,13 @@ final class RealThumbGateTests: XCTestCase {
                     if idx > 0 && rowTwoTargets.contains(ch) {
                         let start = CGPoint(x: key.frame.midX, y: key.frame.maxY - 3)
                         let end = CGPoint(x: start.x, y: start.y + drift)
-                        XCTAssertEqual(
-                            plane.engine.layout.hitTest(end)?.kind, .space,
-                            "drift \(drift) pt off '\(ch)' in '\(word)' must actually enter the space hit band"
-                        )
+                        // Under n is the Hex key, which must not take the drift either.
+                        if ch != "n" {
+                            XCTAssertEqual(
+                                plane.engine.layout.hitTest(end)?.kind, .space,
+                                "drift \(drift) pt off '\(ch)' in '\(word)' must actually enter the space hit band"
+                            )
+                        }
                         plane.began(id: touchID, sample: TypingLogTouchSample(point: start, timestamp: t))
                         plane.moved(id: touchID, sample: TypingLogTouchSample(point: end, timestamp: t + 0.02))
                         XCTAssertEqual(

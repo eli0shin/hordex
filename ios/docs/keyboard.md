@@ -9,6 +9,15 @@ Dictation itself is in [dictation.md](dictation.md).
 
 ## Full keyboard Hex key (Settings › Keyboard › Full, the default)
 
+On an iPhone the Hex key is just left of return, where Apple's dictation key is on the Duo, on
+every page, in every field and with or without the bar above the keys
+(`KeyboardLayout.phoneBottomRow`). Elsewhere on an iPhone Apple's dictation key is below the
+keyboard, where no other keyboard can draw, so the Hex key's letter-wide column comes out of the
+space bar and every other key stays on Apple's. A number pad has no return: there it has the
+corner left of 0 that Apple's leaves blank, shared with the decimal separator and the globe
+where they are. A docked iPad has it left of the space bar, and a floating one in the bar, at the
+end Settings › Keyboard › Hex key picks (iPad only).
+
 A tap, or a
 still hold of 0.35 s, starts dictation: in a warm session, else inside
 the keyboard (in-keyboard dictation, iOS 26+), else before iOS 26 by opening Hex.
@@ -39,6 +48,29 @@ still nothing opens Hex unless Open Hordex is tapped. Without Full Access a hold
 shows the Full Access hint instead of the menu, so the row isn't offered there. The dictation
 bar has no such menu: its styles and languages are trays of chips.
 
+## Dictating on an iPhone
+
+A dictation takes the keys' space and never changes the keyboard's height. The bottom row holds ✕
+at the left, the moving dots, and ✓, a blue key exactly where the Hex key and return were, so the
+same spot starts and finishes (`KeyboardLayout.recordingRow`; on a number pad ✓ has the Hex
+key's corner and ✕ delete's). With Live words In bar the words are above it, from the keyboard's
+top; with it off the keys above stay. A Home-button iPhone's globe is away until the
+dictation ends. An iPad records in its bar, as before.
+
+## Fields without a bar
+
+A field that gets no suggestions has no bar above the keys on an iPhone, as on Apple's keyboard,
+and the keyboard is shorter by it (`FullKeyboardView.wantsBar`, `KeyboardMetrics.withoutBar`):
+one with autocorrection off (Horde's terminal), a number pad, and a URL or email field. Row 1 then starts as far below the
+keyboard's edge as Apple's: 25 pt upright, 6 pt turned, 13 pt on the Duo. The bar stays where it
+has the way to Apple's keyboard (Code from Messages, Passwords), with Settings › Labs › Tools in the
+bar on, and on an iPad.
+
+Without a bar there is no Undo dictation and no Paste (nor Paste dictation or Clipboard history).
+Notices (why dictation can't start, the Full Access hint, a stopped dictation with its Paste) are a
+card over row 1's keys until used, dismissed, timed out, or a key is typed, so the height stays the
+same (`FullKeyboardView+NoBar`).
+
 ## Auto-start
 
 Settings › Keyboard › Auto-start (`FullKeyboardSettings.dictationBarAutoStart`)
@@ -68,7 +100,7 @@ instead, and once dictation has started, moving the finger changes
 nothing. Push to talk needs dictation in the keyboard (a warm session or
 in-keyboard dictation); a hold that opens Hex is only a tap. The full
 keyboard's bar takes the same hold (0.4 s, Apple's long press) anywhere no
-word is: an empty slot, beside the Hex key, or a bar with nothing in it,
+word is: an empty slot, or a bar with nothing in it,
 through the Hex key's own path (`HexKeyGesture`, `hexKeyHeld`), but not
 while the bar shows the Full Access hint or a notice. A tap there does nothing,
 a slide cancels it, and a word's slot keeps its tap and its hold (Add to
@@ -1130,7 +1162,7 @@ On an iPhone the suggestion strip is Apple's prediction bar,
 as thick as Apple's (iOS 26.5 and 27.2 simulators, iPhone 17 Pro, Air, 17 Pro Max and SE,
 upright and turned, light and dark, beside Hex in the same field): 44 pt from the
 keyboard's top edge in every state (suggestions, Undo dictation, Paste, the Full Access
-hint, the recording bar, the emoji panel's top row), with Apple's 8 pt
+hint, the emoji panel's top row), with Apple's 8 pt
 under it upright (6 pt turned), so row 1's keycaps start 52 pt down (50 turned), the keys
 stay on Apple's rows, and where iOS adds nothing above the keyboard Hex is exactly as tall
 as Apple's keyboard: 253 pt on an iPhone 17 or 17 Pro, 260 pt on an SE, 272 pt on an Air or
@@ -1151,11 +1183,7 @@ first-focused text view) is an exception Hex doesn't design for: there Hex is 17
 than Apple's. Inside the bar Hex draws what Apple's does: the words, SF 17 pt, centred 25 pt
 down; a pending autocorrection in Apple's bubble, its whole cell across and a 38 pt capsule
 from 6 pt down to the bar's bottom; 1 × 24 pt dividers between filled cells, hidden beside the
-bubble; and the Hex key in a 59 pt cell of its own at its end of the bar, as Apple's writing
-tools icon has at the other (a TestFlight screenshot, iPhone 17 Pro Max, iOS 27.2.1), drawing a
-30 pt mark directly on the glass at rest (with a 48 × 34 pt capsule while pressed) inside a
-55 × 44 pt touch target with a 4 pt dead buffer beside the divider and the word next to it; the
-three cells share the rest. iOS 18 is
+bubble. The three cells are thirds of the bar. iOS 18 is
 unmeasured and keeps the 38 pt strip it had (247, 254 and 266 pt). Apple's keyboard draws other rows before iOS 27 (iOS 26.2 and
 26.5 simulators, iPhone 12, 16, 17 Pro, Air and 17 Pro Max, beside Hex in the same field):
 the same keycaps, but upright its panel is 7 pt taller under the keys on an 844 to 874 pt
@@ -1176,21 +1204,22 @@ Dictating no longer grows the keyboard. On the iPhone Duo (`KeyboardPosture`,
 model `iPhone19,4`) iOS sets third-party keyboards in an inset platter with a band
 of its own above them, so the strip has no gap there, and the keys follow Apple's
 for each screen: 56 pt rows folded, 63.7 pt unfolded upright (49.6 pt keycaps on 14.1 pt
-gaps) and 55.1 pt unfolded and turned (41.7 pt on 13.4 pt), starting as far in from the
+gaps) and 55.2 pt unfolded and turned (42.2 pt on 13 pt), starting as far in from the
 screen's side as Apple's. The unfolded rows are Apple's, from #3683's screenshots beside
 its keyboard on a Duo (iOS 27.3): 637, 701, 764.7 and 828.3 pt down the 951 pt screen, and
 441.3, 496.7, 551.7 and 606.7 on the 669 pt one. Hex drew 59.7 and 51.7 pt rows, a row 3.3
 and 4 pt short, its keyboard 17 and 7 pt shorter with every row under Apple's. Row 4 stands
-3.3 pt (upright) and 4 pt (turned) above where iOS ends Hex's view, so the rows land on
-Apple's lines counted up from the bottom. Folded, the cover
-screen was measured beside Apple's keyboard on a Duo: its keycaps start 18.5 pt in
-(54.5 px of 1375 at 2.95 px per point), and row 4 stands on row 3's columns: 123
-from the edge to a gap before z, the globe on z (without it, space starts there),
-space up to return, and return from a gap after m to the edge. A Hex key right of
-space takes m's column, where Apple's dictation key is; left of space it follows the
-globe and emoji. Its labels are 0.875 of the iPhone's there, as Apple's are: its 123
-is 70 px wide folded against Hex's 80 at 2.95 px per point. The unfolded postures are
-measured in the simulator.
+3.3 pt (upright), 8 pt (turned) and 4 pt (folded) above where iOS ends Hex's view, so the rows
+land on Apple's lines counted up from the bottom. Every key's place is from screenshots of
+Apple's keyboard on a Duo (iOS 27.3, 3 px per point), to a third of a point: folded, q starts
+18.67 pt in and p ends 16 pt from the other side; upright 18 pt either side; turned 82.33 and
+85.33 pt. The simulator's Apple keyboard differs there: folded its rows are 3 pt higher and
+both margins 18.33 pt, and upright its rows are closer together, so check against the phone. Row 4 folded
+stands on the letters' columns: 123, globe and emoji on q, w and e (without a globe 123 runs to
+z), space, the Hex key, and return from a gap after m to the edge. Unfolded, its keys have
+widths of their own: 51 pt each and return 81 upright, 63.6 and 100.67 turned
+(`KeyboardMetrics.bottomRowKeyWidths`). Its labels are 0.875 of the iPhone's there, as Apple's are: its 123
+is 70 px wide folded against Hex's 80 at 2.95 px per point.
 
 ## Number row (full keyboard, iPhone)
 
@@ -1219,12 +1248,9 @@ reads the device's model, not its idiom), and Key flicks takes its place.
 
 A `.webSearch` field (Safari's address bar, and any search field that asks for it) has
 Apple's `.` key between the space bar and return, as Apple's keyboard has (iPhone 17 Pro,
-iOS 26.5 and 27.2 simulators). Upright on an iPhone (and on a floating iPad keyboard) the
-row stands on Apple's columns: 123 (and emoji) to z's right edge, the space bar from x, a
-letter-wide `.`, and a return 1.75 keys' pitch wide to the edge, so the bar ends a quarter
-pitch sooner than in a text field (Apple's: 6.7–99.3, 105.3–287, 293–326.7 and 332.3–395.7 pt
-on a 402 pt iPhone; Hex's within 0.5 pt). Turned, and on the Duo folded and split, it takes
-the URL and email fields' row, the `.` a letter wide beside the bar. A docked iPad keeps its
+iOS 26.5 and 27.2 simulators). It is a letter wide, left of the Hex key, and comes out of the
+space bar; return stays where it is in a text field, as Apple's does on the Duo (on other
+iPhones Apple's return is a quarter pitch wider there). A docked iPad keeps its
 text row, as Apple's does (its `.` stays on row 3, iPad mini, iPadOS 27.2). Only that key
 changes: everything else treats the field as text (`KeyboardFieldKind.takesWords`), so
 autocorrect, swipe typing, suggestions, smart punctuation, the emoji key and emoji
@@ -1248,14 +1274,13 @@ right of the digit), 6 pt between rows. The decimal pad's separator is the regio
 Germany), in the corner without a keycap, as Apple's; delete has none either. A pressed
 digit greys and raises no pop-up, and nothing holds (Apple's pad offers no long presses).
 Taps type on release with rollover, delete repeats, and clicks and haptics are the letter
-keys', so the palette and themes follow. Hex keeps its strip above the pad (the Hex key,
-Paste and Code from Messages), where Apple's pad has no bar: the pad fills the letter keys'
-band, so the keyboard is the same height in a text field and a number field beside it
-(Apple's own grows: 48 pt keys on a 54 pt pitch, its panel 26 pt lower than its letters' on
+keys', so the palette and themes follow. The pad has no bar, as Apple's hasn't, except in an
+empty one-time-code field (Code from Messages), and the Hex key is in the blank corner. It fills
+the letter keys' band (Apple's own is taller: 48 pt keys on a 54 pt pitch, its panel 26 pt lower than its letters' on
 a 17 Pro). Hex's keys are 45.75 pt there (26.5: 46.75; SE 46.5). With Settings › Keyboard
 › Number row on, the pad takes that band too. On a Home-button iPhone, where iOS draws no
-globe, Hex's globe takes the blank corner (beside the separator on the decimal pad), as it does
-on the Duo. On the Duo folded the pad spans the letter keys' edges with 7 pt gaps, as Apple's
+globe, Hex's globe shares the corner with the Hex key (and the separator on the decimal pad), as it
+does on the Duo. On the Duo folded the pad spans the letter keys' edges with 7 pt gaps, as Apple's
 does beside its own letters; unfolded and upright Apple's pad is its split keyboard's right
 half (101.33 pt keys, 7 pt apart, ending 80 pt from the right edge, iOS 27.2) and Hex's sits
 there too, a third of a point off on the first two columns; unfolded and turned, unmeasured,
@@ -1427,20 +1452,15 @@ and row 3's letters a key and a half, an odd row's middle key on both halves (G 
 in English), a space bar on each half, and nothing in the middle, where a tap types
 nothing. The strip sits over the right half, where Apple's predictions are. The Full
 Access hint runs across the empty band over the other half, so both of its lines read
-whole, and a live dictation's recording bar and words keep a centred column no wider
-than 600 pt (`KeyboardLayout.liveColumn`), ✕ and ✓ at its end. Every layout splits by
+whole, and a live dictation's words keep a centred column no wider
+than 600 pt (`KeyboardLayout.liveColumn`). Every layout splits by
 the same rule (measured against Apple's English split only; AZERTY, QWERTZ, Russian
 and the rest follow the rule unchecked), and every page (123, #+=). Spatial autocorrect
 reads taps as on the unsplit keyboard (`KeyboardLayout.unsplitX`), so either G is one
 key. Apple's split follows its own Split Keyboard preference, which a keyboard extension
-can't read, so Hex splits whenever the Duo is in that posture (the iOS 27.2 simulator
-has Apple's off until `KeyboardShouldSplitInDefaultContext` is set). Settings › Labs ›
-Join the keyboard when unfolded (off by default, `experiments.joinKeyboardWhenUnfolded`,
-App Group) draws one joined keyboard there instead: unfoldedWide's own 41.7 pt rows on
-a 55.1 pt row pitch, 19 pt in from the keyboard's own side as unfoldedTall's keys sit
-from its screen's, with the iPhone's portrait bottom row (123 and the globe to z's
-right edge, the emoji key on x's column when the globe shows, space after them,
-return from m). Off, nothing changes.
+can't read, and is off by default, so Hex splits only with the lab below off. Settings › Labs ›
+Join the keyboard when unfolded (on by default, `experiments.joinKeyboardWhenUnfolded`,
+App Group) draws one joined keyboard there, on Apple's joined keyboard's keys (Size, above).
 
 ## iPad
 

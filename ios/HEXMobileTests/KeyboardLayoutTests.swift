@@ -148,9 +148,8 @@ final class KeyboardLayoutTests: XCTestCase {
         }
         let layout = KeyboardLayout(width: 402)
         let hex = layout.key(.hex)!
-        XCTAssertEqual(hex.frame.size, CGSize(width: 48, height: 34))
-        XCTAssertEqual(hex.frame.minY, 8, accuracy: 0.001, "the 34 pt capsule on the words' line")
-        XCTAssertEqual(hex.hitFrame.minY, 0, accuracy: 0.001, "the room above the capsule still presses the key")
+        XCTAssertEqual(hex.row, 3, "the Hex key is out of the bar")
+        XCTAssertEqual(layout.stripFrame.width, 402, "which is all the words'")
         // Where the words centre in the strip, the band is the whole strip and nothing moved.
         for m in [KeyboardMetrics.landscape, KeyboardMetrics.for(.portrait, posture: .cover), KeyboardMetrics.for(.portrait, posture: .unfoldedTall)] {
             XCTAssertEqual(m.stripTextCenter, m.stripHeight / 2)
@@ -165,10 +164,10 @@ final class KeyboardLayoutTests: XCTestCase {
     /// unfolded screens beside Apple's keyboard in the same field, #3683).
     func testDuoKeysMatchApplesRowsAndEdges() {
         let cases: [(KeyboardLayout, windowInset: CGFloat, pitch: CGFloat, appleEdge: CGFloat)] = [
-            // Folded, Apple's keys start 18.5 pt in from the 466 pt cover screen: Hex's start so
+            // Folded, Apple's keys start 18.67 pt in from the 466 pt cover screen: Hex's start so
             // far in too, whether iOS gives the view the whole screen or an inset platter.
-            (KeyboardLayout(width: 452, posture: .cover, windowInset: 7), 7, 56, 18.5),
-            (KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7), 7, 63.7, 19),
+            (KeyboardLayout(width: 452, posture: .cover, windowInset: 7), 7, 56, 18.67),
+            (KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7), 7, 63.7, 18),
             (KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75), 75, 55.1, 86),
         ]
         for (layout, windowInset, pitch, appleEdge) in cases {
@@ -177,7 +176,7 @@ final class KeyboardLayoutTests: XCTestCase {
             let p = layout.key(.character("p"))!.frame
             XCTAssertEqual(a.minY - q.minY, pitch, accuracy: 0.001, describe(layout))
             XCTAssertEqual(windowInset + q.minX, appleEdge, accuracy: 0.5, describe(layout))
-            XCTAssertEqual(p.maxX, layout.width - layout.metrics.side, accuracy: 0.001, describe(layout))
+            XCTAssertEqual(p.maxX, layout.width - layout.metrics.trailing, accuracy: 0.001, describe(layout))
             XCTAssertEqual(layout.totalHeight, KeyboardLayout.height(for: .portrait, posture: layout.posture), describe(layout))
         }
         // Folded in landscape the Duo keeps the iPhone's landscape keys.
@@ -231,8 +230,27 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// Settings › Labs › Join the keyboard when unfolded: off, the unfolded Duo splits as
-    /// before; on, one joined keyboard with unfoldedTall's side inset and unfoldedWide's rows.
+    /// The bottom rows of Eli's screenshots of Apple's keyboard on the unfolded Duo (iOS 27.3), x
+    /// and width on the screen, with the Hex key in the dictation key's place.
+    func testUnfoldedDuoBottomRowIsApples() {
+        let kinds: [KeyKind] = [.layerSwitch(.numbers), .globe, .emoji, .space, .hex, .returnKey]
+        let tall = KeyboardLayout(width: 655, showsGlobe: true, showsEmoji: true, posture: .unfoldedTall, windowInset: 7)
+        let wide = KeyboardLayout(width: 801, showsGlobe: true, showsEmoji: true, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
+        for (layout, inset, apple) in [
+            (tall, CGFloat(7), [(18, 51), (78, 51), (138, 51), (198, 303), (510, 51), (570, 81)] as [(CGFloat, CGFloat)]),
+            (wide, 75, [(82.3, 63.7), (156.7, 63.3), (230.7, 63.7), (305, 375), (690.7, 63.7), (765, 100.7)]),
+        ] {
+            XCTAssertEqual(bottomRow(layout), kinds)
+            for (kind, (x, width)) in zip(kinds, apple) {
+                let frame = layout.key(kind)!.frame
+                XCTAssertEqual(inset + frame.minX, x, accuracy: 0.7, "\(layout.posture) \(kind)")
+                XCTAssertEqual(frame.width, width, accuracy: 0.7, "\(layout.posture) \(kind)")
+            }
+        }
+    }
+
+    /// Settings › Labs › Join the keyboard when unfolded: off, the unfolded Duo splits as Apple's
+    /// split keyboard does; on, one keyboard on Apple's joined one's keys.
     func testJoiningTheUnfoldedDuoDrawsOneKeyboard() {
         let split = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75)
         XCTAssertTrue(split.isSplit)
@@ -244,10 +262,10 @@ final class KeyboardLayoutTests: XCTestCase {
                     posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true
                 )
                 XCTAssertFalse(joined.isSplit, describe(joined))
-                XCTAssertEqual(joined.metrics.side, 19, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.metrics.keyHeight, 41.7, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.metrics.rowGap, 13.4, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.totalHeight, split.totalHeight, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.metrics.side, 7.33, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.metrics.keyHeight, 42.2, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.metrics.rowGap, 13, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.totalHeight, 259.8, accuracy: 0.001, describe(joined))
                 for row in 0..<4 {
                     let keys = joined.keys.filter { $0.row == row }.sorted { $0.hitFrame.minX < $1.hitFrame.minX }
                     XCTAssertEqual(keys.first?.hitFrame.minX ?? -1, 0, describe(joined))
@@ -257,8 +275,8 @@ final class KeyboardLayoutTests: XCTestCase {
                     }
                 }
                 guard layer == .letters else { continue }
-                XCTAssertEqual(joined.key(.character("q"))!.frame.minX, 19, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.key(.character("p"))!.frame.maxX, 782, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.key(.character("q"))!.frame.minX, 7.33, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.key(.character("p"))!.frame.maxX, 790.67, accuracy: 0.001, describe(joined))
                 XCTAssertEqual(letters(joined, row: 0).joined(), "qwertyuiop", describe(joined))
             }
         }
@@ -285,7 +303,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(half(2, right: false), ["shift", "z", "x", "c", "v"])
         XCTAssertEqual(half(2, right: true), ["v", "b", "n", "m", "delete"])
         XCTAssertEqual(half(3, right: false), ["123", "space"])
-        XCTAssertEqual(half(3, right: true), ["space", "return"])
+        XCTAssertEqual(half(3, right: true), ["space", "hex", "return"])
         // Apple's keycaps, in screen points (keyboard at 75): q 85.3, t ends 359.3, y 591.3,
         // p ends 865.3, a 114, the right G 563, z 171, shift ends 148.3, delete 802.3.
         func x(_ label: String, right: Bool = false) -> CGRect {
@@ -314,10 +332,6 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(split.stripHintBand.maxX, split.stripFrame.maxX, "its chip keeps the strip's end")
         XCTAssertEqual(split.stripHintBand.height, split.stripFrame.height, accuracy: 0.001)
         XCTAssertGreaterThan(split.stripHintBand.width, split.stripFrame.width + 200, "the empty band over the other half")
-        let mirrored = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75, hexPlacement: .stripLeading)
-        XCTAssertEqual(mirrored.stripHintBand.minX, mirrored.stripFrame.minX, "with the key on the left, its chip keeps the strip's start")
-        XCTAssertEqual(mirrored.stripHintBand.maxX, 801, accuracy: 0.001)
-
         let phone = KeyboardLayout(width: 402)
         XCTAssertEqual(phone.stripHintBand, phone.stripFrame)
     }
@@ -479,9 +493,9 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(layout.hitTest(CGPoint(x: emoji.hitFrame.maxX + 5, y: y))?.kind, .space)
     }
 
-    /// Apple's portrait bottom row stands on row 3's columns: 123 (and emoji or the globe) end
-    /// at z's right edge, space runs from x to n, return from m to the edge. Without an emoji key
-    /// Apple's 123 fills the first block, which is Hex's usual row.
+    /// An iPhone's bottom row stands on row 3's columns: 123 (and emoji or the globe) end at z's
+    /// right edge, return runs from m to the edge, and the Hex key is a letter wide just left of
+    /// it, out of the space bar, which starts at x.
     func testBottomRowStandsOnRowThreesColumns() {
         for width in portraitWidths {
             for (globe, emoji) in [(false, false), (true, false), (false, true)] {
@@ -489,11 +503,14 @@ final class KeyboardLayoutTests: XCTestCase {
                     let layout = KeyboardLayout(width: width, layer: layer, showsGlobe: globe, showsEmoji: emoji)
                     let letters = KeyboardLayout(width: width)
                     let label = "\(width) globe \(globe) emoji \(emoji) \(layer)"
+                    let gap = layout.metrics.gap
                     let z = letters.key(.character("z"))!.frame, x = letters.key(.character("x"))!.frame
-                    let n = letters.key(.character("n"))!.frame, m = letters.key(.character("m"))!.frame
-                    let space = layout.key(.space)!.frame, ret = layout.key(.returnKey)!.frame
+                    let m = letters.key(.character("m"))!.frame
+                    let space = layout.key(.space)!.frame, ret = layout.key(.returnKey)!.frame, hex = layout.key(.hex)!.frame
                     XCTAssertEqual(space.minX, x.minX, accuracy: 0.001, label)
-                    XCTAssertEqual(space.maxX, n.maxX, accuracy: 0.001, label)
+                    XCTAssertEqual(space.maxX + gap, hex.minX, accuracy: 0.001, label)
+                    XCTAssertEqual(hex.width, z.width, accuracy: 0.001, label)
+                    XCTAssertEqual(hex.maxX + gap, ret.minX, accuracy: 0.001, label)
                     XCTAssertEqual(ret.minX, m.minX, accuracy: 0.001, label)
                     XCTAssertEqual(ret.maxX, width - layout.metrics.side, accuracy: 0.001, label)
                     let page = layout.key(.layerSwitch(layer == .letters ? .numbers : .letters))!.frame
@@ -503,6 +520,87 @@ final class KeyboardLayoutTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// "It should always be there in the same position": the Hex key and return keep one place on
+    /// every page, in every field, with the bar and without, on every iPhone.
+    func testTheHexKeyNeverMoves() {
+        let shapes: [(CGFloat, KeyboardOrientation, KeyboardPosture, CGFloat, Bool)] = [
+            (375, .portrait, .phone, 0, false), (402, .portrait, .phone, 0, false), (440, .portrait, .phone, 0, false),
+            (874, .landscape, .phone, 0, false), (452, .portrait, .cover, 7, false), (528, .landscape, .cover, 75, false),
+            (655, .portrait, .unfoldedTall, 7, false), (801, .portrait, .unfoldedWide, 75, true), (801, .portrait, .unfoldedWide, 75, false),
+        ]
+        for (width, orientation, posture, inset, joins) in shapes {
+            var places: Set<String> = []
+            for layer in layers {
+                for field in fields {
+                    for (globe, emoji) in [(false, false), (true, true)] where !(emoji && !field.takesWords) {
+                        for bar in [true, false] {
+                            let layout = KeyboardLayout(
+                                width: width, orientation: orientation, layer: layer, field: field, showsGlobe: globe, showsEmoji: emoji,
+                                posture: posture, windowInset: inset, joinsUnfoldedKeyboard: joins, showsBar: bar
+                            )
+                            let hex = layout.key(.hex)!, ret = layout.key(.returnKey)!
+                            XCTAssertEqual(hex.row, 3)
+                            XCTAssertEqual(ret.frame.minX - hex.frame.maxX, layout.isSplit ? SplitGeometry.gap : layout.metrics.gap, accuracy: 0.001, describe(layout))
+                            XCTAssertEqual(ret.frame.maxX, layout.width - layout.horizontalInset - layout.metrics.trailing, accuracy: 0.001, describe(layout))
+                            places.insert(String(format: "%.2f %.2f %.2f", hex.frame.minX, hex.frame.width, layout.totalHeight - hex.frame.minY))
+                            let row = layout.keys.filter { $0.row == 3 }.sorted { $0.frame.minX < $1.frame.minX }
+                            for (a, b) in zip(row, row.dropFirst()) {
+                                XCTAssertLessThan(a.frame.maxX, b.frame.minX, "\(describe(layout)) \(a.label) \(b.label)")
+                            }
+                        }
+                    }
+                }
+            }
+            XCTAssertEqual(places.count, 1, "\(width) \(posture) \(orientation): \(places)")
+        }
+    }
+
+    /// Without a bar every key keeps its place above the keyboard's bottom and the keyboard is
+    /// shorter by the bar, down to Apple's room above row 1.
+    func testWithoutABarTheKeyboardIsShorterAndTheKeysStay() {
+        for (width, orientation, posture, inset, top) in [
+            (CGFloat(402), KeyboardOrientation.portrait, KeyboardPosture.phone, CGFloat(0), CGFloat(25)),
+            (874, .landscape, .phone, 0, 6), (452, .portrait, .cover, 7, 8), (655, .portrait, .unfoldedTall, 7, 8),
+        ] {
+            let bar = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset)
+            let none = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset, showsBar: false)
+            let shorter = bar.totalHeight - none.totalHeight
+            XCTAssertGreaterThan(shorter, 25, describe(none))
+            XCTAssertEqual(none.key(.character("q"))!.frame.minY, top, accuracy: 0.001, describe(none))
+            for (a, b) in zip(bar.keys, none.keys) {
+                XCTAssertEqual(a.kind, b.kind)
+                XCTAssertEqual(a.frame.minY - shorter, b.frame.minY, accuracy: 0.001, "\(describe(none)) \(a.label)")
+                XCTAssertEqual(a.frame.minX, b.frame.minX, accuracy: 0.001, "\(describe(none)) \(a.label)")
+            }
+            XCTAssertEqual(
+                none.totalHeight, KeyboardLayout.height(for: orientation, posture: posture, showsBar: false), accuracy: 0.001
+            )
+        }
+        let pad = KeyboardLayout(width: 744, pad: .docked(.mini))
+        XCTAssertEqual(KeyboardLayout(width: 744, pad: .docked(.mini), showsBar: false), pad, "the iPad keeps its bar")
+    }
+
+    /// Dictating takes the bottom row: ✓ over the Hex key and return, ✕ at the other end.
+    func testTheRecordingRowIsTheBottomRow() throws {
+        for layout in everyPortraitLayout() + landscapeLayouts() + duoLayouts() {
+            let row = try XCTUnwrap(layout.recordingRow, describe(layout))
+            let hex = layout.key(.hex)!.frame, ret = layout.key(.returnKey)!.frame
+            XCTAssertEqual(row.done, hex.union(ret), describe(layout))
+            XCTAssertEqual(row.cancel.minX, layout.keys.filter { $0.row == 3 }.map(\.frame.minX).min()!, describe(layout))
+            XCTAssertLessThan(row.cancel.maxX, row.dots.minX, describe(layout))
+            XCTAssertLessThan(row.dots.maxX, row.done.minX, describe(layout))
+            XCTAssertEqual(row.band.maxY, layout.totalHeight, accuracy: 0.001, describe(layout))
+        }
+        for field in [KeyboardFieldKind.numberPad, .decimalPad] {
+            let pad = KeyboardLayout(width: 402, layer: .numbers, field: field, showsBar: false)
+            let row = try XCTUnwrap(pad.recordingRow)
+            XCTAssertTrue(row.done.contains(pad.key(.hex)!.frame), "the same spot starts and finishes")
+            XCTAssertEqual(row.cancel, pad.key(.delete)!.frame)
+        }
+        XCTAssertNil(KeyboardLayout(width: 744, pad: .docked(.mini)).recordingRow, "the iPad records in its bar")
+        XCTAssertNil(KeyboardLayout(width: 320, pad: .floating).recordingRow)
     }
 
     func testHitTargetsTileTheKeyAreaWithNoDeadZonesOrOverlaps() {
@@ -635,62 +733,50 @@ final class KeyboardLayoutTests: XCTestCase {
     }
 
     func testBottomRowMatchesIOS26EmailAndURLRightOfSpace() {
-        // The Hex key sits at the strip's trailing edge, so the bottom row is Apple's.
-        XCTAssertEqual(bottomRow(KeyboardLayout(width: 393)), [.layerSwitch(.numbers), .space, .returnKey])
+        // Apple's keys, and the Hex key just left of return.
+        XCTAssertEqual(bottomRow(KeyboardLayout(width: 393)), [.layerSwitch(.numbers), .space, .hex, .returnKey])
         XCTAssertEqual(
             bottomRow(KeyboardLayout(width: 375, showsGlobe: true)),
-            [.layerSwitch(.numbers), .globe, .space, .returnKey]
+            [.layerSwitch(.numbers), .globe, .space, .hex, .returnKey]
         )
         XCTAssertEqual(
             bottomRow(KeyboardLayout(width: 393, layer: .numbers, field: .email)),
-            [.layerSwitch(.letters), .space, .character("@"), .character("."), .returnKey]
+            [.layerSwitch(.letters), .space, .character("@"), .character("."), .hex, .returnKey]
         )
         XCTAssertEqual(
             bottomRow(KeyboardLayout(width: 393, field: .url)),
-            [.layerSwitch(.numbers), .space, .character("."), .character("/"), .returnKey]
+            [.layerSwitch(.numbers), .space, .character("."), .character("/"), .hex, .returnKey]
         )
         XCTAssertEqual(
             bottomRow(KeyboardLayout(width: 393, field: .webSearch)),
-            [.layerSwitch(.numbers), .space, .character("."), .returnKey]
+            [.layerSwitch(.numbers), .space, .character("."), .hex, .returnKey]
         )
         XCTAssertEqual(
             bottomRow(KeyboardLayout(width: 393, field: .webSearch, showsEmoji: true)),
-            [.layerSwitch(.numbers), .emoji, .space, .character("."), .returnKey]
+            [.layerSwitch(.numbers), .emoji, .space, .character("."), .hex, .returnKey]
         )
     }
 
-    /// Apple's web search row (Safari's address bar, iPhone 17 Pro, iOS 26.5 and 27.2): its text
-    /// row's 123, a space bar from x a quarter pitch shorter, a letter-wide `.` and a return 1.75
-    /// pitches wide, measured at 6.7–99.3, 105.3–287, 293–326.7 and 332.3–395.7 pt on 402 pt.
-    /// Only that row changes; a docked iPad's web search row is its text row, as Apple's is.
-    func testWebSearchBottomRowHasApplesPeriodBeforeReturn() {
-        let apple: [(KeyKind, CGFloat, CGFloat)] = [
-            (.layerSwitch(.numbers), 6.7, 99.3), (.space, 105.3, 287), (.character("."), 293, 326.7), (.returnKey, 332.3, 395.7),
-        ]
-        let row = KeyboardLayout(width: 402, field: .webSearch).keys.filter { $0.row == 3 }.sorted { $0.frame.minX < $1.frame.minX }
-        XCTAssertEqual(row.map(\.kind), apple.map(\.0))
-        for (key, (kind, minX, maxX)) in zip(row, apple) {
-            XCTAssertEqual(key.frame.minX, minX, accuracy: 0.5, "\(kind)")
-            XCTAssertEqual(key.frame.maxX, maxX, accuracy: 0.5, "\(kind)")
-        }
+    /// Safari's address bar: Apple's `.` left of the Hex key, a letter wide, out of the space bar.
+    /// Return keeps its place, as Apple's does on the Duo. A docked iPad's web search row is its
+    /// text row, as Apple's is.
+    func testWebSearchBottomRowHasApplesPeriod() {
         for width in portraitWidths {
             for emoji in [false, true] {
                 let text = KeyboardLayout(width: width, showsEmoji: emoji)
                 let search = KeyboardLayout(width: width, field: .webSearch, showsEmoji: emoji)
                 let label = "\(width) emoji \(emoji)"
-                XCTAssertEqual(search.keys.filter { $0.row < 3 }, text.keys.filter { $0.row < 3 }, label)
+                XCTAssertEqual(search.keys.filter { $0.row < 2 }, text.keys.filter { $0.row < 2 }, label)
                 let letter = text.key(.character("z"))!.frame.width
-                let pitch = letter + text.metrics.gap
+                let gap = text.metrics.gap
                 let dot = search.key(.character("."))!.frame
-                let space = search.key(.space)!.frame
-                let ret = search.key(.returnKey)!.frame
-                XCTAssertEqual(search.key(.layerSwitch(.numbers))!.frame, text.key(.layerSwitch(.numbers))!.frame, label)
-                XCTAssertEqual(space.minX, text.key(.space)!.frame.minX, accuracy: 0.001, label)
-                XCTAssertEqual(space.maxX, text.key(.space)!.frame.maxX - pitch / 4, accuracy: 0.001, label)
+                for kind in [KeyKind.layerSwitch(.numbers), .hex, .returnKey] {
+                    XCTAssertEqual(search.key(kind)!.frame, text.key(kind)!.frame, label)
+                }
+                XCTAssertEqual(search.key(.space)!.frame.minX, text.key(.space)!.frame.minX, accuracy: 0.001, label)
+                XCTAssertEqual(search.key(.space)!.frame.maxX, text.key(.space)!.frame.maxX - letter - gap, accuracy: 0.001, label)
                 XCTAssertEqual(dot.width, letter, accuracy: 0.001, label)
-                XCTAssertEqual(dot.minX - space.maxX, text.metrics.gap, accuracy: 0.001, label)
-                XCTAssertEqual(ret.width, 1.75 * pitch - text.metrics.gap, accuracy: 0.001, label)
-                XCTAssertEqual(ret.maxX, text.key(.returnKey)!.frame.maxX, accuracy: 0.001, label)
+                XCTAssertEqual(dot.maxX, text.key(.space)!.frame.maxX, accuracy: 0.001, label)
             }
         }
         XCTAssertEqual(
@@ -699,93 +785,45 @@ final class KeyboardLayoutTests: XCTestCase {
         )
     }
 
-    func testHexKeySitsAtTheStripsTrailingEdge() {
-        for (width, size, orientation) in [
-            (CGFloat(375), KeyboardPhoneSize.homeButton, KeyboardOrientation.portrait),
-            (402, .regular, .portrait),
-            (440, .large, .portrait),
-            (874, .regular, .landscape),
-        ] {
-            let layout = KeyboardLayout(width: width, orientation: orientation, phoneSize: size)
+    /// A floating iPad keyboard is the one whose Hex key is in the strip, at the end Settings ›
+    /// Keyboard › Hex key picks, every other key staying put.
+    func testAFloatingPadKeepsTheHexKeyInTheStrip() {
+        let right = KeyboardLayout(width: 320, hexPlacement: .stripTrailing, pad: .floating)
+        let left = KeyboardLayout(width: 320, hexPlacement: .stripLeading, pad: .floating)
+        XCTAssertFalse(right.hexOnLeading)
+        XCTAssertTrue(left.hexOnLeading)
+        for layout in [right, left] {
             let hex = layout.key(.hex)!
             XCTAssertEqual(hex.row, -1)
-            XCTAssertEqual(hex.frame.width, 48, accuracy: 0.001)
-            XCTAssertEqual(hex.frame.height, 34, accuracy: 0.001)
-            XCTAssertEqual(hex.frame.midX, width - 29.5, accuracy: 0.001)
             XCTAssertEqual(hex.frame.midY, layout.metrics.stripTextCenter, accuracy: 0.001)
-            XCTAssertEqual(layout.stripFrame.maxX, width - 59, accuracy: 0.001)
-            XCTAssertEqual(hex.hitFrame.minX, layout.stripFrame.maxX + 4, accuracy: 0.001, "4 pt dead buffer beside the 3rd suggestion")
-            XCTAssertEqual(hex.hitFrame.size, CGSize(width: 55, height: 44))
-            XCTAssertNil(layout.hitTest(CGPoint(x: layout.stripFrame.maxX + 2, y: layout.stripFrame.midY)), "dead zone starts no dictation")
-            XCTAssertLessThanOrEqual(layout.stripFrame.maxX, hex.frame.minX)
+            XCTAssertFalse(layout.stripFrame.intersects(hex.frame))
+            let slots = layout.stripSlotFrames
+            XCTAssertEqual(slots.first!.minX, layout.stripFrame.minX, accuracy: 0.001)
+            XCTAssertEqual(slots.last!.maxX, layout.stripFrame.maxX, accuracy: 0.001)
         }
+        XCTAssertGreaterThan(right.key(.hex)!.frame.minX, right.stripFrame.midX)
+        XCTAssertLessThan(left.key(.hex)!.frame.maxX, left.stripFrame.midX)
+        XCTAssertEqual(left.stripFrame.width, right.stripFrame.width, accuracy: 0.001)
+        XCTAssertEqual(left.keys.filter { $0.row >= 0 }, right.keys.filter { $0.row >= 0 })
         XCTAssertEqual(HexKeyControl.markSize(inStrip: true, room: 34), 30, accuracy: 0.001)
         XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 55.5), 25, accuracy: 0.001, "docked iPad mini / 11-inch")
         XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 61.17), 26, accuracy: 0.001, "docked iPad 13-inch")
         XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 42), 22, accuracy: 0.001, "phone keycap")
     }
 
-    /// Apple's bar is its icon's 59 pt cell and three equal cells in the rest; Hex's is its key's
-    /// 59 pt cell at its own end and thirds of the rest (114.33 pt on a 402 pt iPhone), on either
-    /// side.
-    func testSuggestionSlotsAreThirdsOfTheBarLessTheHexKey() {
-        let right = KeyboardLayout(width: 402)
-        let slots = right.stripSlotFrames
-        let third = (402 - 59) / 3.0
-        for (x, expected) in zip(slots.map(\.minX), [0, third, 2 * third] as [CGFloat]) { XCTAssertEqual(x, expected, accuracy: 0.001) }
-        XCTAssertEqual(slots[0].maxX, third, accuracy: 0.001)
-        XCTAssertEqual(slots[1].maxX, 2 * third, accuracy: 0.001)
-        XCTAssertEqual(slots[2].maxX, right.stripFrame.maxX, accuracy: 0.001)
-        XCTAssertTrue(slots.allSatisfy { $0.minY == right.stripFrame.minY && $0.height == right.stripFrame.height })
-
-        let left = KeyboardLayout(width: 402, hexPlacement: .stripLeading)
-        let mirrored = left.stripSlotFrames
-        XCTAssertEqual(mirrored[0].minX, left.stripFrame.minX, accuracy: 0.001)
-        for (x, expected) in zip(mirrored.map(\.maxX), [59 + third, 59 + 2 * third, 402] as [CGFloat]) { XCTAssertEqual(x, expected, accuracy: 0.001) }
-
+    /// An iPhone's suggestions are thirds of the whole bar, as Apple's are.
+    func testSuggestionSlotsAreThirdsOfTheBar() {
+        let slots = KeyboardLayout(width: 402).stripSlotFrames
+        for (slot, x) in zip(slots, [0, 134, 268] as [CGFloat]) {
+            XCTAssertEqual(slot.minX, x, accuracy: 0.001)
+            XCTAssertEqual(slot.width, 134, accuracy: 0.001)
+        }
         for layout in everyPortraitLayout() + landscapeLayouts() + duoLayouts() {
             let frames = layout.stripSlotFrames
             XCTAssertEqual(frames.first!.minX, layout.stripFrame.minX, accuracy: 0.001, describe(layout))
             XCTAssertEqual(frames.last!.maxX, layout.stripFrame.maxX, accuracy: 0.001, describe(layout))
             XCTAssertTrue(frames.allSatisfy { $0.width > 40 }, describe(layout))
         }
-    }
-
-    /// Settings › Keyboard › Hex key › Left: the key at the strip's leading edge, the strip
-    /// after it to the keyboard's side, and every other key where Right puts it.
-    func testHexKeyOnTheLeftSitsAtTheStripsLeadingEdge() {
-        let right = KeyboardLayout(width: 402, hexPlacement: .stripTrailing)
-        let layout = KeyboardLayout(width: 402, hexPlacement: .stripLeading)
-        let hex = layout.key(.hex)!
-        XCTAssertTrue(layout.hexOnLeading)
-        XCTAssertFalse(right.hexOnLeading)
-        XCTAssertEqual(hex.row, -1)
-        XCTAssertEqual(hex.frame.midX, 29.5, accuracy: 0.001)
-        XCTAssertEqual(hex.frame.size, right.key(.hex)!.frame.size)
-        XCTAssertEqual(hex.hitFrame, CGRect(x: 0, y: 0, width: 55, height: 44))
-        XCTAssertEqual(layout.stripFrame.minX - hex.hitFrame.maxX, 4, accuracy: 0.001, "4 pt dead buffer on leading side too")
-        XCTAssertNil(layout.hitTest(CGPoint(x: hex.hitFrame.maxX + 2, y: layout.stripFrame.midY)))
-        XCTAssertGreaterThanOrEqual(layout.stripFrame.minX, hex.frame.maxX)
-        XCTAssertEqual(layout.stripFrame.maxX, 402, accuracy: 0.001)
-        XCTAssertEqual(layout.stripFrame.width, right.stripFrame.width, accuracy: 0.001)
-        XCTAssertEqual(layout.keys.filter { $0.row >= 0 }, right.keys.filter { $0.row >= 0 })
-        XCTAssertNil(layout.hitTest(CGPoint(x: layout.stripFrame.maxX - 20, y: layout.stripFrame.midY)), "strip is not a key")
-    }
-
-    /// On the unfolded Duo's split keyboard, Left puts the strip and the Hex key over the left
-    /// half, mirroring Right's right half.
-    func testHexKeyOnTheLeftPutsTheSplitStripOverTheLeftHalf() {
-        let right = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75, hexPlacement: .stripTrailing)
-        let layout = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75, hexPlacement: .stripLeading)
-        let split = layout.split!
-        let hex = layout.key(.hex)!
-        XCTAssertEqual(hex.frame.minX, layout.metrics.side, accuracy: 0.001)
-        XCTAssertLessThan(layout.stripFrame.maxX, split.middle)
-        XCTAssertEqual(layout.stripFrame.maxX, split.leftEdge + SplitGeometry.stripLead, accuracy: 0.001)
-        XCTAssertGreaterThanOrEqual(layout.stripFrame.minX, hex.frame.maxX)
-        XCTAssertGreaterThan(right.stripFrame.minX, split.middle)
-        XCTAssertEqual(layout.stripFrame.width, right.stripFrame.width, accuracy: 0.5)
-        XCTAssertEqual(layout.keys.filter { $0.row >= 0 }, right.keys.filter { $0.row >= 0 })
     }
 
     func testRowThreeModifiersFollowTheLayer() {
@@ -827,7 +865,9 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(pro.key(.layerSwitch(.numbers))!.frame.maxX, col("q").maxX, accuracy: 0.001)
         XCTAssertEqual(pro.key(.emoji)!.frame.minX, col("w").minX, accuracy: 0.001)
         XCTAssertEqual(pro.key(.space)!.frame.minX, col("e").minX, accuracy: 0.001)
-        XCTAssertEqual(pro.key(.space)!.frame.maxX, col("i").maxX, accuracy: 0.001)
+        XCTAssertEqual(pro.key(.space)!.frame.maxX, col("u").maxX, accuracy: 0.001)
+        XCTAssertEqual(pro.key(.hex)!.frame.minX, col("i").minX, accuracy: 0.001)
+        XCTAssertEqual(pro.key(.hex)!.frame.maxX, col("i").maxX, accuracy: 0.001)
         XCTAssertEqual(pro.key(.returnKey)!.frame.minX, col("o").minX, accuracy: 0.001)
         XCTAssertEqual(pro.key(.returnKey)!.frame.maxX, col("p").maxX, accuracy: 0.001)
 
@@ -1216,7 +1256,11 @@ final class KeyboardLayoutTests: XCTestCase {
             let expectedSpace: CGRect = if !on.isSplit, on.field == .webSearch {
                 try XCTUnwrap(textOff.keys.first { $0.row == 3 && $0.kind == .space }).frame
             } else if !on.isSplit, on.field == .url || on.field == .email {
-                CGRect(x: offSpace.minX, y: offSpace.minY, width: offSpace.width + letterWidth + gap, height: offSpace.height)
+                // Up to the field's key left of the Hex key, `.` having gone to row 1.
+                CGRect(
+                    x: offSpace.minX, y: offSpace.minY,
+                    width: try XCTUnwrap(on.key(.character(on.field == .url ? "/" : "@"))).frame.minX - gap - offSpace.minX, height: offSpace.height
+                )
             } else {
                 offSpace
             }
@@ -3567,7 +3611,7 @@ final class KeyboardLayoutTests: XCTestCase {
         layouts.append(KeyboardLayout(width: 528, orientation: .landscape, posture: .cover, windowInset: 75))
         layouts.append(KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75))
         // The unfolded keyboard joined (Settings › Labs), its rows' heights kept: every
-        // language, the globe and emoji on and off, and the Hex key either side. The number row
+        // language, the globe and emoji on and off, and either Hex key placement asked for. The number row
         // has its own layouts (`numberRowLayouts`), since these suites assume none.
         for language in KeyboardLanguage.allCases {
             layouts.append(KeyboardLayout(
@@ -4108,15 +4152,15 @@ final class FullKeyboardSettingsTests: XCTestCase {
         XCTAssertFalse(settings.numberRow)
     }
 
-    /// Settings › Labs › Join the keyboard when unfolded is off by default, keeps its
+    /// Settings › Labs › Join the keyboard when unfolded is on by default, as Apple's is, keeps its
     /// App Group key, and `--join-unfolded-keyboard on|off` sets it.
-    func testJoinUnfoldedKeyboardIsOffByDefault() throws {
+    func testJoinUnfoldedKeyboardIsOnByDefault() throws {
         let suite = "FullKeyboardSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = FullKeyboardSettings(defaults: defaults)
-        XCTAssertFalse(settings.joinsKeyboardWhenUnfolded)
-        XCTAssertFalse(FullKeyboardSettings(defaults: nil).joinsKeyboardWhenUnfolded, "without the App Group")
+        XCTAssertTrue(settings.joinsKeyboardWhenUnfolded)
+        XCTAssertTrue(FullKeyboardSettings(defaults: nil).joinsKeyboardWhenUnfolded, "without the App Group")
         settings.applyLaunchArguments(["HEX", FullKeyboardSettings.joinUnfoldedKeyboardLaunchArgument, "on"])
         XCTAssertTrue(settings.joinsKeyboardWhenUnfolded)
         XCTAssertEqual(defaults.object(forKey: "experiments.joinKeyboardWhenUnfolded") as? Bool, true)
@@ -4280,7 +4324,9 @@ final class FullKeyboardSettingsTests: XCTestCase {
         XCTAssertEqual(globe.key(.globe)?.frame.minX, 4.5)
         let both = KeyboardLayout(width: 375, layer: .numbers, field: .decimalPad, showsGlobe: true, phoneSize: .homeButton)
         XCTAssertNotNil(both.key(.globe))
-        XCTAssertEqual(both.keys.filter { $0.row == 3 }.count, 4)
+        XCTAssertEqual(both.keys.filter { $0.row == 3 }.count, 5, "globe, separator, Hex, 0 and delete")
+        XCTAssertEqual(pro.key(.hex)?.frame.minX, 14.0 / 3, "the Hex key has the corner Apple's leaves blank")
+        XCTAssertEqual(pro.key(.hex)?.frame.width ?? 0, one.width, accuracy: 0.01)
 
         // Every key's touch target tiles its cell: a tap between two keys is one of theirs.
         for key in pro.keys where key.kind != .hex {
@@ -4294,6 +4340,7 @@ final class FullKeyboardSettingsTests: XCTestCase {
         let cover = KeyboardLayout(width: 466, layer: .numbers, field: .numberPad, posture: .cover)
         XCTAssertEqual(try XCTUnwrap(cover.key(.character("1"))).frame.minX, try XCTUnwrap(KeyboardLayout(width: 466, posture: .cover).key(.character("q"))).frame.minX)
         XCTAssertEqual(try XCTUnwrap(cover.key(.character("2"))).frame.minX - (try XCTUnwrap(cover.key(.character("1"))).frame.maxX), 7, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(cover.key(.character("3"))).frame.maxX, 450, accuracy: 0.4, "p's edge")
         let wide = KeyboardLayout(width: 951, layer: .numbers, field: .numberPad, posture: .unfoldedWide)
         XCTAssertFalse(wide.isSplit)
         XCTAssertEqual(columns(wide), [[553, 101.33], [661.33, 101.33], [769.67, 101.33]])

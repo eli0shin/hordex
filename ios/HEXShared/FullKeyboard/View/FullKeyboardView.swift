@@ -42,6 +42,10 @@ final class FullKeyboardView: UIView {
     let accentCallout = AccentCalloutView()
     let hexKey = HexKeyControl()
     let globeButton = UIButton(type: .custom)
+    /// The notice over row 1 in a field with no bar (`FullKeyboardView+NoBar`).
+    var noticeCard = NoticeCard()
+    /// The card typing put away, until there's something else to say.
+    var putAwayCard: NoticeCard?
     /// The words' side of the soft edge the recording bar's dots come out of the Hex key behind
     /// (`StripRevealMask`); only while the bar is coming, shown, or going.
     var wordsMask: StripRevealMask?
@@ -317,6 +321,7 @@ final class FullKeyboardView: UIView {
             self.hideFullAccessHint()
             self.hideAllowPasteHint()
             self.hideModelNotice()
+            self.putAwayNoticeCard()
             self.refreshReturnKey()
             self.refreshStrip()
             self.onTextEdit?()
@@ -427,7 +432,8 @@ final class FullKeyboardView: UIView {
     /// The strip and the keys, without the lift.
     private var keysHeight: CGFloat {
         KeyboardLayout.height(
-            for: orientation, posture: engine.posture, phoneSize: engine.phoneSize, pad: engine.pad, numberRow: engine.hasNumberRow
+            for: orientation, posture: engine.posture, phoneSize: engine.phoneSize, pad: engine.pad, numberRow: engine.hasNumberRow,
+            joinsUnfoldedKeyboard: engine.joinsUnfoldedKeyboard, showsBar: engine.showsBar
         )
     }
 
@@ -463,6 +469,7 @@ final class FullKeyboardView: UIView {
         engine.pad = pad
         self.padOrientation = padOrientation
         syncGlobe()
+        syncBar()
         if postureChanges { refreshStrip() }
         if heightChanges { onPreferredHeightChange?() }
     }
@@ -768,14 +775,16 @@ final class FullKeyboardView: UIView {
         stripView.frame = layout.stripFrame.offsetBy(dx: 0, dy: lift)
         selectionStrip.frame = stripView.frame
         stripView.slotFrames = layout.stripSlotFrames.map { $0.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY) }
-        stripView.pillInset = layout.metrics.stripInset
-        stripView.textCenterY = layout.metrics.stripTextCenter
-        stripView.chipHeight = layout.metrics.stripChipHeight
+        let hasBar = layout.metrics.showsBar
+        stripView.pillInset = hasBar ? layout.metrics.stripInset : 4
+        stripView.textCenterY = hasBar ? layout.metrics.stripTextCenter : layout.stripFrame.height / 2
+        stripView.chipHeight = hasBar ? layout.metrics.stripChipHeight : min(32, layout.stripFrame.height - 8)
+        stripView.cardRadius = layout.metrics.cornerRadius
         stripView.appleBar = layout.metrics.appleBar
         stripView.dividerBesideHex = layout.metrics.appleBar && layout.key(.hex).map { $0.row < 0 } == true
         stripView.hexOnLeading = layout.hexOnLeading
-        stripView.hintBand = layout.stripHintBand.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
-        stripView.barMidX = layout.stripBarFrame.midX - layout.stripFrame.minX
+        stripView.hintBand = !hasBar ? nil : layout.stripHintBand.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
+        stripView.barMidX = !hasBar ? nil : layout.stripBarFrame.midX - layout.stripFrame.minX
         // The bar from the keyboard's top to the strip's bottom, stopping before the Hex cell's buffer.
         var bar = CGRect(x: layout.stripBarFrame.minX, y: 0, width: layout.stripBarFrame.width, height: layout.stripBarFrame.maxY)
         if let hex = layout.key(.hex), hex.row < 0 {
@@ -785,7 +794,7 @@ final class FullKeyboardView: UIView {
                 ? CGRect(x: leadingEnd, y: bar.minY, width: bar.maxX - leadingEnd, height: bar.height)
                 : CGRect(x: bar.minX, y: bar.minY, width: trailingEnd - bar.minX, height: bar.height)
         }
-        stripView.barTouchFrame = bar.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
+        stripView.barTouchFrame = !hasBar ? nil : bar.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
 
         hexKey.cornerRadius = layout.metrics.cornerRadius
         if let hex = layout.key(.hex) {
@@ -797,7 +806,8 @@ final class FullKeyboardView: UIView {
             hexKey.keycapFrame = hex.frame.offsetBy(dx: -hex.hitFrame.minX, dy: -hex.hitFrame.minY)
             hexKey.markCenterY = layout.metrics.stripTop + layout.metrics.stripTextCenter - hex.hitFrame.minY
         }
-        if let globe = layout.key(.globe), (emojiPanel == nil || routedTarget.isSearching) && clipboardPanel == nil {
+        if let globe = layout.key(.globe), (emojiPanel == nil || routedTarget.isSearching) && clipboardPanel == nil,
+           !plane.coveredRows.contains(globe.row) {
             globeButton.isHidden = false
             globeButton.frame = globe.hitFrame.offsetBy(dx: 0, dy: lift)
         } else {
@@ -813,9 +823,11 @@ final class FullKeyboardView: UIView {
             panel.sideKeyWidth = layout.modifierWidth
             panel.hexOnLeading = layout.hexOnLeading
             panel.column = layout.isSplit ? layout.liveColumn : nil
+            panel.row = layout.recordingRow
         }
         if let menu = styleMenu, let hex = layout.key(.hex) {
             menu.frame = bounds
+            menu.mayStandBeside = layout.metrics.pad == nil
             menu.anchor = styleMenuTool.flatMap(toolFrame) ?? hex.frame
         }
         livePreview.layout()
@@ -902,6 +914,7 @@ final class FullKeyboardView: UIView {
     }
 
     func refreshStrip() {
+        syncBar()
         // A two-thumb selection takes the strip: the range while both thumbs are down, then
         // its actions. The keyboard's own strip (suggestions, Undo, chips) waits behind it.
         let selection = engine.selectionPresentation
@@ -914,7 +927,8 @@ final class FullKeyboardView: UIView {
             selectionTookStrip = true
         } else if selection == nil, selectionTookStrip {
             selectionTookStrip = false
-            stripView.isHidden = stripWasHiddenBeforeSelection || emojiPanel != nil || clipboardPanel != nil || showsRecording
+            stripView.isHidden = stripWasHiddenBeforeSelection || emojiPanel != nil || clipboardPanel != nil
+                || (showsRecording && engine.layout.recordingRow == nil)
         }
         // Without Full Access the strip suggests and corrects like any keyboard's; what
         // dictation needs shows only once the Hex key is tapped (`showFullAccessHint`).
@@ -962,15 +976,20 @@ final class FullKeyboardView: UIView {
         if hidesWordSuggestions {
             suggestions = suggestions.filter { $0.kind == .revert }
         }
-        stripView.update(
-            suggestions: suggestions,
-            showsUndo: lastDictation != nil,
-            statusText: status,
-            clipboard: clipboardOffer,
-            fullAccessHint: showsFullAccessHint && !model.hasFullAccess,
-            notice: dictationBlockNotice ?? allowPasteNotice ?? vocabularyNotice ?? stoppedNotice ?? translationNotice ?? modelNotice,
-            showsClipboardHistory: showsClipboardHistoryInStrip
-        )
+        let hint = showsFullAccessHint && !model.hasFullAccess
+        let notice = dictationBlockNotice ?? allowPasteNotice ?? vocabularyNotice ?? stoppedNotice ?? translationNotice ?? modelNotice
+        if engine.showsBar {
+            stripView.update(
+                suggestions: suggestions,
+                showsUndo: lastDictation != nil,
+                statusText: status,
+                clipboard: clipboardOffer,
+                fullAccessHint: hint,
+                notice: notice,
+                showsClipboardHistory: showsClipboardHistoryInStrip
+            )
+        }
+        refreshNoticeCard(NoticeCard(fullAccessHint: hint, notice: hint ? nil : notice, status: hint || notice != nil ? nil : status))
         refreshTools()
     }
 
@@ -1074,7 +1093,7 @@ final class FullKeyboardView: UIView {
         plane.invalidateChanges()
         updateCallout()
         refreshStrip()
-        let showsGlobe = engine.layout.key(.globe) != nil && (emojiPanel == nil || routedTarget.isSearching) && clipboardPanel == nil
+        let showsGlobe = engine.layout.key(.globe).map { !plane.coveredRows.contains($0.row) } == true && (emojiPanel == nil || routedTarget.isSearching) && clipboardPanel == nil
         let expectedHex = engine.layout.key(.hex)?.hitFrame.offsetBy(dx: 0, dy: appliedLift)
         if globeButton.isHidden == showsGlobe || (expectedHex != nil && hexKey.frame != expectedHex) {
             setNeedsLayout()
@@ -1158,6 +1177,8 @@ final class FullKeyboardView: UIView {
 
     /// A tap or still hold on the Hex key, or a hold on the bar where no word is (`from`).
     func hexKeyHeld(from source: String = "hex_key") {
+        // Asked again, it says again why it can't, though typing put that card away.
+        putAwayCard = nil
         // Any dictation the person starts themselves replaces a selection Dictate still
         // waiting on its words.
         if source != "selection_dictate" { engine.clearPendingSelectionDictation() }
@@ -1206,7 +1227,7 @@ final class FullKeyboardView: UIView {
     private func takesBarHold(at point: CGPoint) -> Bool {
         let m = engine.layout.metrics
         let bar = CGRect(x: 0, y: appliedLift, width: bounds.width, height: m.stripTop + m.stripHeight)
-        guard bar.contains(point), !showsRecording, emojiPanel == nil, clipboardPanel == nil, styleMenu == nil,
+        guard m.showsBar, bar.contains(point), !showsRecording, emojiPanel == nil, clipboardPanel == nil, styleMenu == nil,
               !(showsFullAccessHint && !model.hasFullAccess), vocabularyNotice == nil, stoppedNotice == nil, translationNotice == nil,
               modelNotice == nil
         else { return false }

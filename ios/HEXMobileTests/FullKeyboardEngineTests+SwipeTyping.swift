@@ -584,9 +584,9 @@ extension FullKeyboardEngineTests {
     /// letters the path crossed.
     func testASwipeDownFromRowTwoOntoSpaceTypesASpace() throws {
         let (field, plane) = try swipeKeyboard()
-        let n = plane.engine.layout.key(.character("n"))!
+        let b = plane.engine.layout.key(.character("b"))!
         let space = plane.engine.layout.key(.space)!
-        let start = CGPoint(x: n.frame.midX, y: n.frame.midY + 5)
+        let start = CGPoint(x: b.frame.midX, y: b.frame.midY + 5)
         let end = CGPoint(x: start.x, y: space.frame.maxY - 4)
         plane.began(id: 50, sample: sample(start))
         plane.moved(id: 50, sample: sample(end))

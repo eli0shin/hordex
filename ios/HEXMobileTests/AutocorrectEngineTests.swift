@@ -2181,10 +2181,10 @@ final class AutocorrectEngineTests: XCTestCase {
 
         tap(.space)
         typeTaps("so")
-        for ch in "ha" { tapCentre(ch) }
-        edgeSpace(under: "n")
-        typeTaps("ded")
-        XCTAssertTrue(target.text.hasSuffix(" so handed "), target.text)
+        for ch in "ra" { tapCentre(ch) }
+        edgeSpace(under: "b")
+        typeTaps("bit")
+        XCTAssertTrue(target.text.hasSuffix(" so rabbit "), target.text)
 
         for ch in "deli" { tapCentre(ch) }
         tap(.space)

@@ -7,10 +7,9 @@ import UIKit
 @MainActor
 extension FullKeyboardView {
     /// Settings › Keyboard › Hex key: Right (the strip's trailing end) or Left (its leading
-    /// end), kept in `HexKeyPlacement.current` too for typing logs.
+    /// end), on a floating iPad keyboard (`KeyboardLayout.hexPlacement`).
     func syncHexPlacement() {
         let placement = hexPlacementOverride ?? FullKeyboardSettings().hexKeyPlacement
-        HexKeyPlacement.current = placement
         guard engine.hexPlacement != placement else { return }
         plane.cancelAllTouches()
         dismissStyleMenu()

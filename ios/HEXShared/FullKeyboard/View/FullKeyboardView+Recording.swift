@@ -1,7 +1,8 @@
 import UIKit
 
 /// Recording in and out: the Hex key hands its spot to the recording panel, and the words and
-/// the dots trade places behind one soft edge. Moved out of FullKeyboardView.swift unchanged.
+/// the dots trade places behind one soft edge where the key is in the strip (a floating iPad
+/// keyboard). On an iPhone the panel takes the bottom row (`KeyboardLayout.recordingRow`).
 @MainActor
 extension FullKeyboardView {
     /// Recording in and out with no shape between: the Hex key hands its spot to ✓ (the key
@@ -15,7 +16,12 @@ extension FullKeyboardView {
         if recording { closeEmojiPanel(); closeClipboardPanel(); hideModelNotice() }
         let animated = window != nil
         let travels = animated && !StripMotion.reduced && engine.layout.key(.hex).map { $0.row < 0 } == true
-        stripView.holdsStill = recording || recordingPanel != nil
+        // In the bottom row the panel leaves the bar to the suggestions, which carry on.
+        let inKeys = engine.layout.recordingRow != nil
+        let covered: [UIView] = inKeys ? [hexKey] : [stripView, hexKey]
+        stripView.holdsStill = !inKeys && (recording || recordingPanel != nil)
+        syncCoveredRows()
+        setNeedsLayout()
         if recording {
             plane.cancelAllTouches()
             hideUndo()
@@ -28,7 +34,7 @@ extension FullKeyboardView {
             guard travels else {
                 endReveal(panel)
                 panel.setControls(shown: true)
-                fade(in: [panel], out: [stripView, hexKey], duration: animated ? StripMotion.reducedFade : 0)
+                fade(in: [panel], out: covered, duration: animated ? StripMotion.reducedFade : 0)
                 return
             }
             panel.alpha = 1
@@ -66,7 +72,7 @@ extension FullKeyboardView {
             guard travels else {
                 endReveal(panel)
                 closeTools(animated: false)
-                fade(in: [stripView, hexKey], out: [panel], duration: animated ? StripMotion.reducedFade : 0, after: finish)
+                fade(in: covered, out: [panel], duration: animated ? StripMotion.reducedFade : 0, after: finish)
                 return
             }
             stripView.isHidden = false
@@ -137,9 +143,10 @@ extension FullKeyboardView {
         panel.dotsMask?.place(bandStart: band - well.minX)
     }
 
-    /// Where the recording panel sits: the suggestion strip, full width and its height, so
+    /// Where the recording panel sits: an iPhone's bottom row; on an iPad the suggestion strip, full width and its height, so
     /// neither the keyboard nor the keys move.
     var recordingPanelFrame: CGRect {
+        if let row = engine.layout.recordingRow { return row.band.offsetBy(dx: 0, dy: appliedLift) }
         let m = engine.layout.metrics
         return CGRect(x: 0, y: m.stripTop + appliedLift, width: bounds.width, height: m.stripHeight)
     }
@@ -152,7 +159,7 @@ extension FullKeyboardView {
         after: (() -> Void)? = nil
     ) {
         shown.forEach { $0.isHidden = false }
-        let globeHidden = engine.layout.key(.globe) == nil
+        let globeHidden = engine.layout.key(.globe).map { plane.coveredRows.contains($0.row) } ?? true
         let accentHidden = engine.activeAccentMenu == nil
         let duration = window == nil ? 0 : requested
         if duration == 0 {

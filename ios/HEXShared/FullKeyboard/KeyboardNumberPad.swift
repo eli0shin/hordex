@@ -54,9 +54,9 @@ nonisolated extension KeyboardLayout {
     var isNumberPad: Bool { field.isNumberPad && metrics.pad == nil }
 
     /// The pad's keys: four rows in the letter keys' band (with Settings › Keyboard › Number
-    /// row, its band too), Apple's columns, the Hex key in the strip, and on a Home-button
-    /// iPhone, where iOS draws no globe of its own, Hex's globe in the blank corner (beside the
-    /// separator on the decimal pad).
+    /// row, its band too), Apple's columns, and in the corner left of 0, which Apple's
+    /// leaves blank (or gives the decimal separator), the Hex key. It shares the corner evenly with
+    /// the globe where the keyboard draws its own, and the separator.
     static func buildNumberPadKeys(
         width: CGFloat,
         metrics m: KeyboardMetrics,
@@ -66,7 +66,6 @@ nonisolated extension KeyboardLayout {
         decimal: Bool,
         showsGlobe: Bool,
         inset: CGFloat,
-        hexPlacement: HexKeyPlacement,
         joinsUnfoldedKeyboard: Bool = false
     ) -> [KeyboardKey] {
         let split = posture.splitsKeyboard && orientation == .portrait && !joinsUnfoldedKeyboard
@@ -87,7 +86,7 @@ nonisolated extension KeyboardLayout {
             columns = (0..<3).map { (x0 + CGFloat($0) * (w + gap), w) }
         } else {
             let left = posture == .phone ? (phoneSize == .homeButton ? 4.5 : 14.0 / 3) : inset + m.side
-            let right = posture == .phone ? 6 : inset + m.side
+            let right = posture == .phone ? 6 : inset + m.trailing
             let avail = width - left - right - 2 * gap
             let pixel: CGFloat = phoneSize == .homeButton ? 2 : 3
             let side = (avail / 3 * pixel).rounded(.down) / pixel
@@ -111,14 +110,20 @@ nonisolated extension KeyboardLayout {
                 let x1 = c == 2 ? width : col.x + col.w + gap / 2
                 let frame = CGRect(x: col.x, y: y, width: col.w, height: keyHeight)
                 let hit = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
-                if r == 3, c == 0, showsGlobe {
-                    // The blank corner holds the globe; on the decimal pad it shares it.
-                    let half = kind == nil ? frame : CGRect(x: frame.minX, y: y, width: (col.w - gap) / 2, height: keyHeight)
-                    let halfHit = kind == nil ? hit : CGRect(x: x0, y: y0, width: half.maxX + gap / 2 - x0, height: y1 - y0)
-                    keys.append(KeyboardKey(kind: .globe, row: r, frame: half, hitFrame: halfHit, label: "globe"))
-                    if let kind {
-                        let rest = CGRect(x: half.maxX + gap, y: y, width: frame.maxX - half.maxX - gap, height: keyHeight)
-                        keys.append(KeyboardKey(kind: kind, row: r, frame: rest, hitFrame: CGRect(x: halfHit.maxX, y: y0, width: x1 - halfHit.maxX, height: y1 - y0), label: KeyboardNumberPad.separator))
+                if r == 3, c == 0 {
+                    var corner: [(kind: KeyKind, label: String)] = []
+                    if showsGlobe { corner.append((.globe, "globe")) }
+                    if let kind { corner.append((kind, KeyboardNumberPad.separator)) }
+                    corner.append((.hex, "hex"))
+                    let share = (col.w - CGFloat(corner.count - 1) * gap) / CGFloat(corner.count)
+                    for (i, key) in corner.enumerated() {
+                        let part = CGRect(x: frame.minX + CGFloat(i) * (share + gap), y: y, width: share, height: keyHeight)
+                        let from = i == 0 ? x0 : part.minX - gap / 2
+                        let to = i == corner.count - 1 ? x1 : part.maxX + gap / 2
+                        keys.append(KeyboardKey(
+                            kind: key.kind, row: r, frame: part,
+                            hitFrame: CGRect(x: from, y: y0, width: to - from, height: y1 - y0), label: key.label
+                        ))
                     }
                     continue
                 }
@@ -127,7 +132,6 @@ nonisolated extension KeyboardLayout {
                 keys.append(KeyboardKey(kind: kind, row: r, frame: frame, hitFrame: hit, label: label))
             }
         }
-        keys.append(stripHexKey(width: width, metrics: m, inset: inset, placement: hexPlacement == .stripLeading ? .stripLeading : .stripTrailing))
         return keys
     }
 

@@ -192,22 +192,25 @@ struct KeyboardSettingsPage: View {
 
                     SettingsDivider()
 
-                    let hexOnLeft = { _ = revision; return settings.hexKeyOnLeft }()
-                    SettingsAdaptiveRow(title: String(localized: "Hex key")) {
-                        SettingsSegments(
-                            items: HexKeySide.allCases,
-                            selected: hexOnLeft ? .left : .right,
-                            label: \.label,
-                            onSelect: { side in
-                                FullKeyboardSettings().hexKeyOnLeft = side == .left
-                                revision += 1
-                            }
-                        )
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 50)
+                    // On an iPhone the Hex key is always just left of return.
+                    if Self.runsOnIPad {
+                        let hexOnLeft = { _ = revision; return settings.hexKeyOnLeft }()
+                        SettingsAdaptiveRow(title: String(localized: "Hex key")) {
+                            SettingsSegments(
+                                items: HexKeySide.allCases,
+                                selected: hexOnLeft ? .left : .right,
+                                label: \.label,
+                                onSelect: { side in
+                                    FullKeyboardSettings().hexKeyOnLeft = side == .left
+                                    revision += 1
+                                }
+                            )
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 50)
 
-                    SettingsDivider()
+                        SettingsDivider()
+                    }
 
                     if Self.runsOnIPad {
                         SettingsToggleRow(

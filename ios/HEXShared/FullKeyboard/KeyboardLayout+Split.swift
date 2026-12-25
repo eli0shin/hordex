@@ -127,9 +127,12 @@ extension KeyboardLayout {
         }
         trailing.append((.returnKey, G.returnWidth, "return"))
         let trailingWidth = trailing.reduce(0) { $0 + $1.1 + G.gap }
-        let spaceRightWidth = max(G.keyWidth, right - rightEdge - trailingWidth)
-        add(.space, row: 3, x: rightEdge, w: spaceRightWidth, label: "space", rightHalf: true)
-        x = rightEdge + spaceRightWidth + G.gap
+        // Where the keys after it leave it less than a small key (a URL or email field over
+        // Dvorak's four letters), it reaches into the empty middle.
+        let spaceRightWidth = max(G.smallKeyWidth, right - rightEdge - trailingWidth)
+        let spaceRightX = right - trailingWidth - spaceRightWidth
+        add(.space, row: 3, x: spaceRightX, w: spaceRightWidth, label: "space", rightHalf: true)
+        x = spaceRightX + spaceRightWidth + G.gap
         for (kind, w, label) in trailing {
             add(kind, row: 3, x: x, w: w, label: label, rightHalf: true)
             x += w + G.gap
