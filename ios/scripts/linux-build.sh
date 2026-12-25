@@ -32,7 +32,7 @@ if ! xtool dev build "${build[@]}" > "$log" 2>&1; then
   tr '\r' '\n' < "$log" | awk -v sdk="$XTL_XCODE_APP" '
     index($0, sdk) { shown = 0; next }
     /^[^\/ ][^ ]*:[0-9]+:[0-9]+: / { shown = 0; next } # A declaration in a module: AppIntents.AppIntent:2:16:
-    /error:|Error:/ { shown = 20 }
+    !/^ *[0-9]* *\|/ && /error:|Error:/ { shown = 20 } # Not where a code snippet repeats the message.
     /warning:|^(.\[2K)?\[[0-9.]+%\]/ { shown = 0 }
     shown-- > 0' | head -300 >&2
   echo "linux-build.sh: xtool failed" >&2
