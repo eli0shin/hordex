@@ -9,7 +9,8 @@ import CoreGraphics
 ///   row 3; French (AZERTY): 1 to 0, @ # & " $ ( ! ) - *, and % _ + = / ;.
 /// - The 123 page: the #+= page's character over each symbol (€ over @, § over %), not on the
 ///   digits.
-/// - The two-symbol keys after the letters keep their own pair and flick nothing.
+/// - The two-symbol keys after the letters (, and ! then . and ?): the upper symbol, which
+///   shift types too.
 ///
 /// Drawn about 12.5 pt high in a grey a little above the key's middle top, the letter set
 /// lower; while pulled, the character slides down to the middle and darkens as the letter
@@ -47,10 +48,14 @@ nonisolated enum KeyboardFlicks {
         "%": "§", "-": "|", "+": "~", "=": "…", "/": "\\", ";": "<", ":": ">",
     ]
 
-    /// Each key's flick on the letters and 123 pages. Measured for English, German and French;
+    /// Each key's flick on the letters and 123 pages. A two-symbol key's is its upper symbol.
+    /// The characters over letters and symbols are measured for English, German and French;
     /// every other language gets the digits over a ten-letter row 1 (Apple's own for them
     /// unmeasured), and rows 2 and 3 only where they have English's nine and seven letters.
     static func add(to keys: inout [KeyboardKey], layer: KeyboardLayer, language: KeyboardLanguage) {
+        for i in keys.indices where keys[i].shifted != nil {
+            keys[i].flick = keys[i].shifted
+        }
         switch layer {
         case .symbols:
             return

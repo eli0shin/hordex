@@ -908,6 +908,10 @@ final class FullKeyboardEngine {
 
         switch touch.key.kind {
         case .character:
+            // A quick pull lifts farther down than its last move.
+            if isFlick(touch, at: point) {
+                touch.flick = KeyboardFlicks.progress(pull: point.y - touch.startPoint.y)
+            }
             if !touch.committed, !commitFlick(touch) {
                 commitCharacter(touch.key, at: touch.startPoint, down: touch.downPoint)
             }

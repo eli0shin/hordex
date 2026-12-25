@@ -1471,22 +1471,26 @@ App Group): as on Apple's mini and 11-inch keyboards, every docked letter key ca
 grey character over its letter, and pulling the key down types it (`KeyboardFlicks`): 1 to 0
 over row 1, @ # $ & * ( ) ' " over row 2 and % - + = / ; : over row 3 in English and German,
 AZERTY's own (@ # & " $ ( ! ) - *, % _ + = / ;) in French, and on the 123 page the #+= page's
-character over each symbol (€ over @, § over %); the two-symbol keys and the digits keep
-none. Other languages get the digits over a ten-letter row 1, and rows 2 and 3 only with
-English's nine and seven letters (Apple's own for them unmeasured). Drawn as Apple's (iPad
-mini, iPadOS 27.2): the character about 12.5 pt high and grey, 14.5 pt below the keycap's
-top, the letter 11 pt below the middle. Once the finger has gone down more than across, the
-key keeps the touch: no slide onto the key below and no swipe (a swipe still starts any other
-way); from 8 pt down the character slides to the middle, growing and darkening as the letter
-fades, all the way by 26 pt; let go past half way (17 pt) and it goes in as a typed character
-(a mark after a word corrects it, as a slide from 123 does; a digit is just a digit), short
-of it or pulled back, the letter. A rollover commits it the same way. With Reduce Motion the
-character takes the letter's place at once, half way. Holding first opens the key's accents,
-as before, and the pull then moves through them. Apple's own switch (Settings › General ›
-Keyboard › Enable Key Flicks) can't be read by a keyboard extension, hence Hex's. Typing
-logs mark it `ui flick` and `insert` `src: flick`. On the simulator Apple's keys animate
-the pull the same way but synthetic touches never made one type its character, so where it
-commits is Hex's choice, not a measurement. Never on the floating keyboard or an iPhone. Docked, a held key's accents open
+character over each symbol (€ over @, § over %); the digits carry none. A two-symbol key
+pulled down types its upper symbol (! on `,`, ? on `.`). Other languages get the digits over
+a ten-letter row 1, and rows 2 and 3 only with English's nine and seven letters (Apple's own
+for them unmeasured). Drawn as Apple's (iPad mini, iPadOS 27.2): the character about 12.5 pt
+high and grey, 14.5 pt below the keycap's top, the letter 11 pt below the middle. Once the
+finger has gone down more than across, the key keeps the touch: no slide onto the key below
+or the space bar, and no swipe, however fast the pull (a swipe still starts any other way);
+from 8 pt down the character slides to the middle, growing and darkening as the letter
+fades, all the way by 26 pt; let go past half way (17 pt) and it goes in as a typed
+character (a mark after a word corrects it, as a slide from 123 does; a digit is just a
+digit), short of it or pulled back, the letter. A rollover commits it the same way. With
+Reduce Motion the character takes the letter's place at once, half way. Holding first opens
+the key's accents, as before, and the pull then moves through them. Apple's own switch
+(Settings › General › Keyboard › Enable Key Flicks) can't be read by a keyboard extension,
+hence Hex's. Typing logs mark it `ui flick` and `insert` `src: flick`. On the simulator
+Apple's keys animate the pull the same way. Pulled 50 pt by XCUITest (iPad mini, iPadOS
+27.3), from the middle of the key or low on it, they type the character, `,` its ! and `.`
+its ? too, and pulled 30 pt slowly they type the letter; where between the two Apple's
+commits is unmeasured, and Hex's 17 pt is its own choice. Never on the floating keyboard or
+an iPhone. Docked, a held key's accents open
 in Apple's iPad cells (below). The sizes are Apple's iPad key sizes (`KeyboardPadSize`,
 `KeyboardPadPlacement`, `KeyboardMetrics.pad`), measured beside Apple's keyboard in the iPadOS 27.2 simulator:
 docked, Apple's key heights, row pitch, gaps and side inset for the iPad mini (under 800 pt
