@@ -51,11 +51,11 @@ class SealedApp(unittest.TestCase):
             [sys.executable, str(self.repo / SCRIPT.name), *map(str, args)], capture_output=True, text=True, env=self.env | env,
         )
 
-    def open(self, **env):
-        return self.run_script("open", self.sealed, self.folder / "out", **env)
+    def open(self, kind="device", **env):
+        return self.run_script("open", kind, self.sealed, self.folder / "out", **env)
 
     def seal(self):
-        result = self.run_script("seal", self.app, self.sealed)
+        result = self.run_script("seal", "device", self.app, self.sealed)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_app_comes_back_as_it_was(self):
@@ -68,10 +68,11 @@ class SealedApp(unittest.TestCase):
         self.assertTrue(os.access(self.folder / "out/HEX.app/HEX", os.X_OK))
         self.assertTrue((self.folder / "out/HEX.app/PlugIns").is_dir())
 
-    def test_another_key_other_files_or_a_changed_app_dont_open(self):
+    def test_another_key_kind_other_files_or_a_changed_app_dont_open(self):
         self.seal()
         self.assertEqual(self.open(XCODE_SDK_DEPLOY_KEY="another").returncode, 1)
         self.assertEqual(self.open(XCODE_SDK_DEPLOY_KEY="").returncode, 1)
+        self.assertEqual(self.open("simulator").returncode, 1)
         self.commit("two")
         self.assertIn("isn't the app built from these files", self.open().stderr)
         self.commit("one")
@@ -94,7 +95,7 @@ class SealedApp(unittest.TestCase):
                 "path": odd.get("path", ".github/workflows/ios.yml"),
             }
         (self.folder / "answers.json").write_text(json.dumps(answers))
-        result = self.run_script("find")
+        result = self.run_script("find", "device")
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.split()
 
@@ -111,6 +112,20 @@ class SealedApp(unittest.TestCase):
             ("success", {"head": 8}), ("success", {"event": "push"}), ("success", {"expired": True}),
             ("success", {"path": ".github/workflows/other.yml"}),
         ), [])
+
+    def wait(self, artifacts, status):
+        run = "repos/o/r/actions/runs/5"
+        (self.folder / "answers.json").write_text(json.dumps({
+            f"{run}/artifacts": {"artifacts": artifacts},
+            f"{run}/attempts/2/jobs": {"jobs": [{"name": "other", "status": "completed"}, {"name": "builds", "status": status}]},
+        }))
+        return self.run_script("wait", "simulator", "builds", GITHUB_RUN_ID="5", GITHUB_RUN_ATTEMPT="2")
+
+    def test_waiting_ends_with_the_app_or_with_the_job_that_builds_it(self):
+        self.assertEqual(self.wait([{"expired": False}], "in_progress").returncode, 0)
+        self.assertEqual(self.wait([{"expired": False}], "completed").returncode, 0)
+        for artifacts in [], [{"expired": True}]:
+            self.assertIn("the job builds ended", self.wait(artifacts, "completed").stderr)
 
 
 if __name__ == "__main__":

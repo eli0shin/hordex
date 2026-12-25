@@ -5,8 +5,8 @@ linux-test.sh.
 linux-app.py project <device|simulator>: writes project-linux.yml, project.yml as Linux can build it.
 linux-app.py assemble <HEX.app> <device|simulator>: adds the extensions and mac-made/ to the app
 xtool built.
-linux-app.py xctestrun <file>: writes what Xcode's build-for-testing would, with the tests in
-frostline-skips.txt left out.
+linux-app.py xctestrun <file> <shard>/<shards>: writes what Xcode's build-for-testing would, for
+the tests frostline-shards.txt gives that shard, with those in frostline-skips.txt left out.
 """
 import os
 import pathlib
@@ -128,7 +128,29 @@ def skips():
             yield test
 
 
-def xctestrun(path):
+def shards():
+    """The classes each shard runs. The last is empty: it runs those the others don't."""
+    lines = (pathlib.Path(__file__).parent / "frostline-shards.txt").read_text().splitlines()
+    named = [line.split() for line in lines if line.strip() and not line.startswith("#")]
+    sources = "".join(path.read_text() for path in pathlib.Path("HEXMobileTests").glob("*.swift"))
+    classes = [name for shard in named for name in shard]
+    for name in classes:
+        if f"class {name}:" not in sources:
+            sys.exit(f"frostline-shards.txt: there is no test class {name}")
+        if classes.count(name) > 1:
+            sys.exit(f"frostline-shards.txt: {name} is there twice")
+    return [*named, []]
+
+
+def xctestrun(path, shard):
+    # Frostline ignores Xcode's own form of a test's name, which has no module.
+    module = "HEXMobileTests"
+    split = shards()
+    number, _, count = shard.partition("/")
+    if count != str(len(split)) or number not in map(str, range(1, len(split) + 1)):
+        sys.exit(f"linux-app.py: no shard {shard}: frostline-shards.txt makes {len(split)}")
+    only = split[int(number) - 1]
+    skipped = [*skips(), *([] if only else sum(split, []))]
     products = "__TESTROOT__/Debug-iphonesimulator"
     frameworks = "__PLATFORMS__/iPhoneSimulator.platform/Developer"
     target = {
@@ -139,8 +161,7 @@ def xctestrun(path):
         "TestHostPath": f"{products}/HEX.app",
         "TestBundlePath": "__TESTHOST__/PlugIns/HEXMobileTests.xctest",
         "DependentProductPaths": [f"{products}/HEX.app", f"{products}/HEX.app/PlugIns/HEXMobileTests.xctest"],
-        # Frostline ignores Xcode's own form, which has no module.
-        "SkipTestIdentifiers": [f"HEXMobileTests.{test}" for test in skips()],
+        "SkipTestIdentifiers": [f"{module}.{test}" for test in skipped],
         "TestingEnvironmentVariables": {
             "DYLD_FRAMEWORK_PATH": f"{products}:{frameworks}/Library/Frameworks",
             "DYLD_LIBRARY_PATH": f"{products}:{frameworks}/usr/lib",
@@ -148,6 +169,8 @@ def xctestrun(path):
             "XCInjectBundleInto": "unused",
         },
     }
+    if only:
+        target["OnlyTestIdentifiers"] = [f"{module}.{name}" for name in only]
     pathlib.Path(path).write_bytes(plistlib.dumps({
         "HEXMobileTests": target,
         "__xctestrun_metadata__": {"FormatVersion": 1},

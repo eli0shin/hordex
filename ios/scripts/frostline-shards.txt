@@ -1,0 +1,7 @@
+# CI runs the unit tests on several machines at once (linux-test.sh). Each line is the test classes one
+# machine runs; one more machine runs every class not named here, so a new class needs no line.
+# Balance them by the seconds in the runs' junit.xml. One test, in the first, takes 95 s by itself.
+
+AutocorrectBenchmarkTests AutocorrectPrecisionTests
+ThumbOffsetBenchmarkTests FullKeyboardEngineTests
+DictationControllerTests AutocorrectEngineTests
