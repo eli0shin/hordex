@@ -479,8 +479,7 @@ final class KeyboardRuntimeFixesTests: XCTestCase {
             autoPrepareOnInit: false
         )
         controller.prepareModel()
-        try await Task.sleep(for: .milliseconds(30))
-        XCTAssertEqual(controller.phase, .ready)
+        try await waitUntil { controller.phase == .ready }
 
         // Start a keyboard recording while permission is awaiting: snapshot must be `.starting` with live heartbeat.
         audio.holdNextPermissionRequest = true
@@ -490,10 +489,9 @@ final class KeyboardRuntimeFixesTests: XCTestCase {
         XCTAssertEqual(openingSnap.jobID, "job-opening")
         XCTAssertEqual(openingSnap.heartbeat, now)
 
-        try await Task.sleep(for: .milliseconds(20))
+        try await waitUntil { audio.isHoldingPermissionRequest }
         audio.resumePermission(granted: true)
-        try await Task.sleep(for: .milliseconds(30))
-        XCTAssertEqual(controller.phase, .recording)
+        try await waitUntil { controller.phase == .recording }
 
         // Queue a new cold-start URL handoff while the first recording is still active.
         now += 1.0
@@ -502,13 +500,29 @@ final class KeyboardRuntimeFixesTests: XCTestCase {
 
         // Finishing the first recording transcribes it and automatically starts `job-queued`!
         controller.finishRecording()
-        for _ in 0..<20 where bridge.snapshot().jobID != "job-queued" {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        XCTAssertEqual(controller.phase, .recording)
+        XCTAssertEqual(controller.phase, .transcribing)
+        // Its snapshot names `job-queued` from `.starting` on, before it records.
+        try await waitUntil { controller.phase == .recording }
+        XCTAssertEqual(bridge.snapshot().state, .recording)
         XCTAssertEqual(bridge.snapshot().jobID, "job-queued")
         XCTAssertNil(controller.pendingHandoff)
         controller.cancelCurrentJob()
+    }
+
+    private func waitUntil(
+        seconds: Double = 30,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ condition: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out", file: file, line: line)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 }
 
@@ -638,6 +652,7 @@ private final class GatedPermissionAudioManager: AudioManaging {
     var isKeepaliveRunning = false
     var holdNextPermissionRequest = false
     private var continuation: CheckedContinuation<Bool, Never>?
+    var isHoldingPermissionRequest: Bool { continuation != nil }
     var onSystemEvent: ((AudioSystemEvent) -> Void)?
     var onUnexpectedCaptureEnd: ((URL, Bool) -> Void)?
 
