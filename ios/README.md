@@ -27,7 +27,7 @@ the area you touch is the spec for it.
 | [`docs/settings-and-home.md`](docs/settings-and-home.md) | Home's screen, the four Settings pages, the Labs list, and every `--snap-state` scene |
 | [`docs/build-and-test.md`](docs/build-and-test.md) | Prerequisites, generating the project, the cleanup tagger's and the typing model's downloads, the emoji index, replaying real typing |
 | [`docs/verification.md`](docs/verification.md) | What the simulator proves, what needs a physical iPhone, and the measured numbers behind each check |
-| [`docs/releasing.md`](docs/releasing.md) | TestFlight releases: marketing version, App Store versions, tags and the Xcode Cloud workflow |
+| [`docs/releasing.md`](docs/releasing.md) | How Hordex reaches TestFlight from GitHub Actions; Hex's own versions, tags and Xcode Cloud workflow |
 | [`docs/acknowledgements.md`](docs/acknowledgements.md) | Third-party data, models and their licences, shown in Settings › Acknowledgements |
 | [`docs/typing-logs.md`](docs/typing-logs.md) | Record typing logs: files, NDJSON schema and events |
 | [`docs/keyboard-research.md`](docs/keyboard-research.md) | Internal typing drills, zero-prose session drops, and public binary privacy gate |
@@ -54,8 +54,8 @@ xcodegen generate
 xcodebuild test -project HEXMobile.xcodeproj -scheme HEXMobile -destination "id=<SIM_UDID>"
 ```
 
-No CI job compiles or tests the iOS targets, so these checks run only in a local
-`xcodebuild test`. The emoji index files are generated and committed: after
+The **iPhone app** workflow (`.github/workflows/ios.yml`) builds the app and runs these tests on
+every pull request that changes it. The emoji index files are generated and committed: after
 changing `scripts/emoji-aliases-en.txt` or the sources, run
 `scripts/build-emoji-data.py`.
 

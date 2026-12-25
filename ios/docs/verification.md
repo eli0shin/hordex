@@ -349,6 +349,5 @@ What the simulator proves and what only a physical iPhone can.
   (p50 1.6–1.8 ms, p95 2.5–6 ms against 0.6–1.0 ms drawn as text). The panel opens in
   24–29 ms the first time and 15–17 ms after (8–9 ms drawn as text, which reused the
   shared font's images).
-- **No iOS CI:** Custom vocabulary is covered by unit tests only. No CI job
-  compiles or tests the iOS targets, so these checks run only in a local
-  `xcodebuild test`.
+- **Unit tests only:** Custom vocabulary is covered by unit tests only. The **iPhone app**
+  workflow runs them on every pull request that changes the app.
