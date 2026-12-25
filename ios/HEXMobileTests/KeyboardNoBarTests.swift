@@ -1,0 +1,248 @@
+import UIKit
+import XCTest
+@testable import HEX
+
+/// An iPhone field with no suggestions has no bar (`FullKeyboardView+NoBar`): which fields those
+/// are, and where notices go, without the keyboard's height changing.
+@MainActor
+final class KeyboardNoBarTests: XCTestCase {
+    /// The rows described are iOS 27's; CI runs an older simulator.
+    private var runningSystemMajorVersion = 0
+
+    override func setUp() {
+        super.setUp()
+        runningSystemMajorVersion = KeyboardLanguage.systemMajorVersion
+        KeyboardLanguage.systemMajorVersion = 27
+    }
+
+    override func tearDown() {
+        KeyboardLanguage.systemMajorVersion = runningSystemMajorVersion
+        super.tearDown()
+    }
+
+    private func keyboard(_ configure: (NoBarTarget) -> Void = { _ in }, fullAccess: Bool = true) -> (FullKeyboardView, NoBarTarget, KeyboardViewModel) {
+        let target = NoBarTarget()
+        configure(target)
+        let model = KeyboardViewModel()
+        model.hasFullAccess = fullAccess
+        let view = FullKeyboardView(model: model, target: target)
+        view.engine.configureForField()
+        view.refreshStrip()
+        layout(view)
+        return (view, target, model)
+    }
+
+    private func layout(_ view: FullKeyboardView) {
+        view.frame = CGRect(x: 0, y: 0, width: 402, height: view.preferredHeight)
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+    }
+
+    private func terminal(_ target: NoBarTarget) { target.autocorrectionType = .no }
+
+    func testOnlyFieldsWithSuggestionsHaveABar() {
+        XCTAssertTrue(keyboard().0.engine.showsBar)
+        XCTAssertFalse(keyboard(terminal).0.engine.showsBar, "Horde's terminal")
+        XCTAssertFalse(keyboard { $0.keyboardType = .numberPad }.0.engine.showsBar)
+        XCTAssertFalse(keyboard { $0.keyboardType = .URL }.0.engine.showsBar)
+        XCTAssertTrue(keyboard { $0.keyboardType = .webSearch }.0.engine.showsBar)
+        XCTAssertTrue(keyboard { $0.textContentType = .username; $0.autocorrectionType = .no }.0.engine.showsBar, "the way to Apple's Passwords")
+    }
+
+    func testTheBarComesAndGoesWithTheField() {
+        let (view, target, _) = keyboard()
+        let tall = view.preferredHeight
+        var asked = 0
+        view.onPreferredHeightChange = { asked += 1 }
+        target.autocorrectionType = .no
+        view.textDidChange()
+        XCTAssertFalse(view.engine.showsBar)
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(tall - view.preferredHeight, 27, accuracy: 0.001, "52 pt above row 1 to Apple's 25")
+        target.autocorrectionType = .default
+        view.textDidChange()
+        XCTAssertEqual(view.preferredHeight, tall)
+    }
+
+    /// Undo dictation and Paste are the bar's: a field with none offers neither.
+    func testUndoDictationStaysWithTheBar() {
+        for (configure, offered) in [({ _ in }, true), (terminal, false)] as [((NoBarTarget) -> Void, Bool)] {
+            let (view, target, _) = keyboard(configure)
+            let keys = view.engine.layout.keys, height = view.preferredHeight
+            target.insertText("ls -la")
+            view.didInsertDictation("ls -la")
+            layout(view)
+            let undo = view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Undo dictation" && !$0.isHidden }
+            XCTAssertEqual(undo, offered)
+            XCTAssertEqual(view.engine.layout.keys, keys)
+            XCTAssertEqual(view.preferredHeight, height)
+        }
+    }
+
+    func testANoticeIsACardOverRowOneUntilAKeyIsTyped() throws {
+        let (view, target, _) = keyboard(terminal, fullAccess: false)
+        let height = view.preferredHeight
+        view.showFullAccessHint()
+        layout(view)
+        XCTAssertEqual(view.preferredHeight, height)
+        XCTAssertEqual(view.plane.coveredRows, [0])
+        let q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
+        XCTAssertTrue(view.stripView.frame.contains(q))
+        XCTAssertFalse(view.hitTest(CGPoint(x: q.midX, y: q.midY), with: nil) === view.plane, "the card's, not q's")
+        XCTAssertTrue(view.stripView.words.subviews.contains { $0 is FullAccessHintView && !$0.isHidden })
+        let a = try XCTUnwrap(view.engine.layout.key(.character("a"))).frame
+        view.engine.touchBegan(id: 1, at: CGPoint(x: a.midX, y: a.midY))
+        view.engine.touchEnded(id: 1, at: CGPoint(x: a.midX, y: a.midY))
+        XCTAssertEqual(target.text.lowercased(), "a")
+        XCTAssertEqual(view.plane.coveredRows, [])
+    }
+
+    /// The Hex key tapped again after typing put its card away says again why it can't dictate.
+    func testTheHexKeySaysWhyAgainAfterTyping() throws {
+        let (view, _, model) = keyboard(terminal)
+        func tap() {
+            view.hexKeyHeld()
+            model.showDictationBlock(.memory)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            view.refreshStrip()
+        }
+        tap()
+        XCTAssertEqual(view.plane.coveredRows, [0])
+        let a = try XCTUnwrap(view.engine.layout.key(.character("a"))).frame
+        view.engine.touchBegan(id: 1, at: CGPoint(x: a.midX, y: a.midY))
+        view.engine.touchEnded(id: 1, at: CGPoint(x: a.midX, y: a.midY))
+        XCTAssertEqual(view.plane.coveredRows, [])
+        XCTAssertNotNil(model.dictationBlock, "still set, only put away")
+        tap()
+        XCTAssertEqual(view.plane.coveredRows, [0])
+    }
+
+    /// A docked iPad's menu opens above its bottom-row Hex key, as it did.
+    func testADockedPadsMenuStaysAboveTheKey() throws {
+        let menu = HexStyleMenuView(frame: CGRect(x: 0, y: 0, width: 744, height: 310))
+        menu.moreLanguages = ["da-DK", "de-DE", "es-ES", "fr-FR", "it-IT", "nb-NO", "nl-NL", "pt-BR"]
+        menu.anchor = CGRect(x: 130, y: 245.5, width: 56, height: 55.5)
+        menu.show(page: .moreLanguages)
+        menu.layoutIfNeeded()
+        XCTAssertLessThanOrEqual(try XCTUnwrap(menu.subviews.first).frame.maxY, 245.5)
+    }
+
+    /// Where the Hex key's menu doesn't fit above it, as with no bar, it stands beside the key; its
+    /// rows are tall enough to slide onto either way, and it stays inside the keyboard.
+    func testTheStyleMenuStandsBesideTheKey() throws {
+        func controls(_ view: UIView) -> [UIControl] {
+            view.subviews.flatMap { ($0 as? UIControl).map { [$0] } ?? controls($0) }
+        }
+        for (configure, beside) in [({ _ in }, false), (terminal, true)] as [((NoBarTarget) -> Void, Bool)] {
+            let (view, _, _) = keyboard(configure)
+            view.debugShowStyleMenu()
+            let menu = try XCTUnwrap(view.subviews.first { $0 is HexStyleMenuView })
+            menu.layoutIfNeeded()
+            let panel = try XCTUnwrap(menu.subviews.first).frame
+            let hex = view.engine.layout.key(.hex)!.frame
+            XCTAssertTrue(view.bounds.contains(panel))
+            XCTAssertTrue(beside ? panel.maxX < hex.minX : panel.maxY < hex.minY, "\(panel) \(hex)")
+            let rows = controls(menu)
+            XCTAssertGreaterThanOrEqual(rows.count, 4)
+            XCTAssertTrue(rows.allSatisfy { $0.frame.height >= 26 }, "\(rows.map(\.frame.height))")
+        }
+    }
+
+    func testDictatingTakesTheBottomRowAndKeepsTheHeight() throws {
+        for configure in [{ _ in }, terminal] as [(NoBarTarget) -> Void] {
+            let (view, _, model) = keyboard(configure)
+            let height = view.preferredHeight
+            let hex = view.hexKey.center
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: true, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: .recording, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+            XCTAssertEqual(view.preferredHeight, height)
+            XCTAssertEqual(view.plane.coveredRows.contains(3), true)
+            let hit = view.hitTest(hex, with: nil)
+            XCTAssertEqual(hit?.accessibilityLabel, "Done", "the same spot starts and finishes")
+            let row = try XCTUnwrap(view.engine.layout.recordingRow)
+            XCTAssertEqual(view.hitTest(CGPoint(x: row.cancel.midX, y: row.cancel.midY), with: nil)?.accessibilityLabel, "Cancel dictation")
+            let words = try XCTUnwrap(view.subviews.first { $0 is LiveDictationPreviewView })
+            XCTAssertEqual(words.frame.minY, 0)
+            XCTAssertEqual(words.frame.maxY, row.band.minY, accuracy: 0.001)
+        }
+    }
+
+    /// With Live words out of the bar it stays while an iPhone dictates, for its suggestions alone:
+    /// Paste or Undo would change the text the dictation goes into.
+    func testDictatingClosesTheBarsToolsAndPaste() throws {
+        let settings = FullKeyboardSettings()
+        let wasOn = settings.barTools
+        settings.barTools = true
+        defer { settings.barTools = wasOn }
+        let (view, _, model) = keyboard()
+        let tools = try XCTUnwrap(view.stripView.tools)
+        func dictate(_ state: KeyboardDictationState) {
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: false, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: state, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+        }
+        func paste() -> Bool {
+            view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Paste dictation" && !$0.isHidden }
+        }
+        func stoppedNotice() -> Bool {
+            view.stripView.words.subviews.contains { $0 is FullAccessHintView && !$0.isHidden }
+        }
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(paste())
+        view.debugToggleTools()
+        XCTAssertTrue(tools.isOpen)
+
+        dictate(.recording)
+        XCTAssertFalse(view.stripView.isHidden, "the suggestions carry on")
+        XCTAssertFalse(tools.isOpen)
+        XCTAssertTrue(tools.isHidden, "nor can the arrow open them again")
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertFalse(paste())
+        model.showStoppedNote(45)
+        view.refreshStrip()
+        XCTAssertFalse(stoppedNotice(), "it has a Paste of its own")
+
+        dictate(.ready)
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(stoppedNotice())
+        model.showStoppedNote(nil)
+        view.refreshStrip()
+        XCTAssertFalse(tools.isOpen)
+        XCTAssertFalse(tools.isHidden)
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(paste())
+    }
+}
+
+@MainActor
+private final class NoBarTarget: KeyboardTextTarget {
+    var text = ""
+    var autocorrectionType: UITextAutocorrectionType? = .default
+    var keyboardType: UIKeyboardType? = .default
+    var textContentType: UITextContentType?
+    var documentContextBeforeInput: String? { text.isEmpty ? nil : text }
+    var documentContextAfterInput: String? { nil }
+    var hasText: Bool { !text.isEmpty }
+    var autocapitalizationType: UITextAutocapitalizationType? { UITextAutocapitalizationType.none }
+    var returnKeyType: UIReturnKeyType? { .default }
+    var keyboardAppearance: UIKeyboardAppearance? { .default }
+    var smartQuotesType: UITextSmartQuotesType? { .default }
+    var smartDashesType: UITextSmartDashesType? { .default }
+    func insertText(_ text: String) { self.text += text }
+    func deleteBackward() { if !text.isEmpty { text.removeLast() } }
+}

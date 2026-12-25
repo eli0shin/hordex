@@ -1,6 +1,6 @@
 import UIKit
 
-/// The Hex key right of space. Warm session: an orange core, and a hold records here.
+/// The Hex key, on an iPhone just left of return. Warm session: an orange core, and a hold records here.
 /// Otherwise the plain mark: the keyboard dictates itself, says why it can't with Open Hex
 /// (iOS 26 and later), or before iOS 26 opens Hex to record.
 /// A tap dictates, a hold dictates until released (push to talk), and sliding opens the
@@ -295,6 +295,9 @@ final class HexKeyRecordingPanel: UIView {
     /// The x's a live dictation keeps to on the split keyboard (`KeyboardLayout.liveColumn`):
     /// the well, ✕ and ✓ stay between them. nil: the keys' own edges.
     var column: ClosedRange<CGFloat>? { didSet { if column != oldValue { setNeedsLayout() } } }
+    /// An iPhone's bottom row, which the panel takes: ✕ at one end, ✓ as a blue key where the Hex
+    /// key and return were, and the dots between. nil in an iPad's strip.
+    var row: KeyboardLayout.RecordingRow? { didSet { if row != oldValue { setNeedsLayout() } } }
 
     init(loudness: @escaping () -> Float) {
         var tuning = DotScopeTuning.bar(leadingInset: 0, trailingInset: 0, fade: 24, spacing: 2.7)
@@ -441,11 +444,14 @@ final class HexKeyRecordingPanel: UIView {
         cancelButton.palette = palette
         doneButton.palette = palette
         // On the Done key, in a key's label colour.
-        doneSpinner.color = palette.keyText
+        doneSpinner.color = row != nil ? .white : palette.keyText
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        doneButton.isAction = row != nil
+        doneSpinner.color = row != nil ? .white : palette.keyText
+        if let row { return layoutInRow(row) }
         let innerLeft = column?.lowerBound ?? horizontalInset + metrics.side
         let innerRight = column?.upperBound ?? bounds.width - horizontalInset - metrics.side
         // The strip's pill height, as far below its top as its pills are (on the words' line).
@@ -487,6 +493,26 @@ final class HexKeyRecordingPanel: UIView {
         scope.frame = well.bounds
     }
 
+    private func layoutInRow(_ row: KeyboardLayout.RecordingRow) {
+        let origin = row.band.origin
+        for (button, key) in [(doneButton, row.done), (cancelButton, row.cancel)] {
+            let rect = key.offsetBy(dx: -origin.x, dy: -origin.y)
+            button.cornerRadius = metrics.cornerRadius
+            button.bounds = CGRect(origin: .zero, size: rect.size)
+            button.center = CGPoint(x: rect.midX, y: rect.midY)
+            // Each reaches the keyboard's side and bottom, as the keys there did.
+            let half = metrics.gap / 2
+            let atLeft = rect.midX < bounds.midX
+            button.hitOutsets = UIEdgeInsets(
+                top: rect.minY, left: atLeft ? rect.minX : half,
+                bottom: bounds.height - rect.maxY, right: atLeft ? half : bounds.width - rect.maxX
+            )
+            if button === doneButton { doneSpinner.center = button.center }
+        }
+        well.frame = row.dots.offsetBy(dx: -origin.x, dy: -origin.y)
+        scope.frame = well.bounds
+    }
+
     @objc private func done() { onDone?() }
     @objc private func cancel() { onCancel?() }
 
@@ -521,6 +547,8 @@ final class PanelKeyButton: UIControl {
     var title: String? { didSet { setNeedsDisplay() } }
     var symbol: String? { didSet { setNeedsDisplay() } }
     var isPrimary = false { didSet { setNeedsDisplay() } }
+    /// Apple's blue action key, white on blue, pressed or not enabled too.
+    var isAction = false { didSet { if isAction != oldValue { setNeedsDisplay() } } }
     var cornerRadius: CGFloat = FullKeyboardPalette.cornerRadius { didSet { setNeedsDisplay() } }
     /// Draws its title and symbol as the letter keys' 123 and delete do (the emoji panel's
     /// ABC and delete), not the recording panel's bolder ones.
@@ -553,7 +581,9 @@ final class PanelKeyButton: UIControl {
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        if isHighlighted {
+        if isAction {
+            context.fillKeycap(bounds, fill: isHighlighted ? palette.actionPressedFill : palette.actionFill, radius: cornerRadius)
+        } else if isHighlighted {
             // A plain one (the emoji panel's ABC and delete) is on the glass, not a key.
             context.fillKeycap(bounds, fill: isPlain ? palette.systemPressedFill : palette.keyPressedFill, radius: cornerRadius)
         } else if !isPlain {
@@ -562,7 +592,7 @@ final class PanelKeyButton: UIControl {
         // A label on a key's own fill takes the keys' label colour; on the glass, or the
         // secondary fill over it, the glass's ink.
         let onKey = !isPlain && (isHighlighted || isPrimary)
-        let ink = isEnabled
+        let ink = isAction ? .white : isEnabled
             ? (onKey ? palette.keyText : palette.textBase)
             : (onKey ? palette.keyTextMuted : palette.textMuted)
         if let symbol {
@@ -635,6 +665,9 @@ final class HexStyleMenuView: UIView {
     var onHoverChanged: (() -> Void)?
     /// The Hex key's keycap, in this view's coordinates; the panel opens above it.
     var anchor: CGRect = .zero { didSet { setNeedsLayout() } }
+    /// An iPhone's bottom-row key has too little keyboard above it for whole rows: there the menu
+    /// stands beside the key, over the keyboard's whole height.
+    var mayStandBeside = false { didSet { if mayStandBeside != oldValue { setNeedsLayout() } } }
 
     private var page: Page = .styles
     private let panel = UIView()
@@ -861,18 +894,21 @@ final class HexStyleMenuView: UIView {
         let padding: CGFloat = 5
         // Opens away from the edge the Hex key sits on: down from the strip, up from the keys.
         let opensDown = anchor.midY < bounds.midY
-        let available = opensDown ? max(80, bounds.height - anchor.maxY - 6 - 4) : max(80, anchor.minY - 6 - 4)
+        // Toward the screen's middle: from the key's right edge leftward on the right, from its
+        // left edge rightward on the left.
+        let towardRight = anchor.midX < bounds.midX
+        let beside = mayStandBeside && !opensDown && CGFloat(rows.count) * Self.rowHeight + 2 * padding > anchor.minY - 10
+            && (towardRight ? bounds.width - anchor.maxX : anchor.minX) >= width + 12
+        let available = beside ? bounds.height - 8 : opensDown ? max(80, bounds.height - anchor.maxY - 6 - 4) : max(80, anchor.minY - 6 - 4)
         // More languages… scrolls: its rows keep their height in a panel as tall as there is room.
         let scrolls = page == .moreLanguages
         let rowH = scrolls ? Self.rowHeight : min(Self.rowHeight, (available - 2 * padding) / CGFloat(max(1, rows.count)))
         let height = scrolls
             ? min(available, CGFloat(rows.count) * rowH + 2 * padding)
             : CGFloat(rows.count) * rowH + 2 * padding
-        // Toward the screen's middle: from the key's right edge leftward on the right, from its
-        // left edge rightward on the left.
-        let towardRight = anchor.midX < bounds.midX
-        let x = min(bounds.width - 6 - width, max(6, towardRight ? anchor.minX : anchor.maxX - width))
-        let y = opensDown ? anchor.maxY + 6 : max(2, anchor.minY - 6 - height)
+        let edge = beside ? (towardRight ? anchor.maxX + 6 : anchor.minX - 6 - width) : (towardRight ? anchor.minX : anchor.maxX - width)
+        let x = min(bounds.width - 6 - width, max(6, edge))
+        let y = beside ? max(4, anchor.maxY - height) : opensDown ? anchor.maxY + 6 : max(2, anchor.minY - 6 - height)
         panel.frame = CGRect(x: x, y: y, width: width, height: height)
         if scrolls {
             scroller.frame = panel.bounds

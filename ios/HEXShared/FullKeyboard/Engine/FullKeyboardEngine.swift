@@ -191,6 +191,10 @@ final class FullKeyboardEngine {
     var noCommaKey = false {
         didSet { if noCommaKey != oldValue { rebuildLayout(cause: "no_comma_key") } }
     }
+    /// Whether the suggestions' bar is above the keys (`FullKeyboardView.wantsBar`).
+    var showsBar = true {
+        didSet { if showsBar != oldValue { rebuildLayout(cause: "bar") } }
+    }
     /// Settings › Labs › Tools in the bar: the width its arrow takes from the suggestions.
     var stripToolsWidth: CGFloat = 0 {
         didSet { if stripToolsWidth != oldValue { rebuildLayout(cause: "bar_tools") } }
@@ -1464,6 +1468,7 @@ final class FullKeyboardEngine {
             dvorakPunctuation: dvorakPunctuation,
             commaPeriodKeys: commaPeriodKeys,
             noCommaKey: noCommaKey,
+            showsBar: showsBar,
             availableHeight: availableHeight
         )
         next.stripToolsWidth = stripToolsWidth

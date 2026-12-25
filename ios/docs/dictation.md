@@ -270,10 +270,11 @@ language's model is already on the iPhone: it never downloads one. **Live words*
 one choice of three, kept in two App Group keys (`LiveDictationSettings`: Show what I say's
 and Type as I speak's, the two switches it replaced): **Off**, **In bar** (the default)
 or **Into field**. **In bar**: the full keyboard's keys go and the words so far take their place
-under the recording bar (`LiveDictationPreviewView`), the settled words in the keys'
+(`LiveDictationPreviewView`), above ✕, the dots and ✓ in the bottom row on an iPhone and under the
+recording bar on an iPad, the settled words in the keys'
 ink and the tail the recogniser may still change muted, the newest line in view with
-whole lines above it. On the split keyboard (the Duo unfolded) the bar and the words
-keep a centred column no wider than 600 pt, ✕ and ✓ at its end, rather than reaching
+whole lines above it. On the split keyboard (the Duo unfolded) the words
+keep a centred column no wider than 600 pt rather than reaching
 the two halves' edges. It takes every touch where the keys were, so nothing types while
 it shows, and a tap on the words finishes the dictation as ✓ does (✕ is still the only
 way to throw one away). Only a tap, by the keys' own measures: a touch that moves more
@@ -281,8 +282,7 @@ than a key's slop (`FullKeyboardEngine.accentSlop`, 10 pt) or is held as long as
 takes to open its accents (`accentHoldDelay`, 0.36 s) does nothing, and so does one
 landing within 0.4 s of the words appearing (their 0.3 s fade in and 0.1 s more: the end
 of the tap that started the dictation, or a thumb settling); it finishes once. The
-recording bar's ✕ and ✓ work as before, and an iPhone with a Home button keeps its globe
-key where it was. VoiceOver reads it as one element, never announced as words change;
+✕ and ✓ work as without the words. VoiceOver reads it as one element, never announced as words change;
 activating it, or its Finish dictation action, finishes the dictation. Its motion is one family, a spring with no bounce by its duration
 (`LiveWordsMotion`, `LiveDictationPreviewHost.Motion`, and the recording bar's morph and
 fades), and Core Animation runs every frame of it, so it keeps the display's pace however

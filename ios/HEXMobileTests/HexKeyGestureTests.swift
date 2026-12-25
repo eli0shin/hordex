@@ -470,8 +470,8 @@ final class TranslationPasteSwitchTests: XCTestCase {
         view.frame = CGRect(x: 0, y: 0, width: 402, height: 262)
         view.layoutIfNeeded()
         let strip = view.stripView
-        let hex = view.hexKey.frame
-        XCTAssertTrue(view.hexKey.inStrip)
+        XCTAssertFalse(view.hexKey.inStrip)
+        XCTAssertEqual(strip.frame.maxX, 402, "the whole bar is the words', the Hex key being by return")
         func show(_ clipboard: KeyboardClipboardOffer?, _ words: [KeyboardSuggestion] = []) {
             strip.update(suggestions: words, showsUndo: false, statusText: nil, clipboard: clipboard)
             strip.layoutIfNeeded()
@@ -479,22 +479,16 @@ final class TranslationPasteSwitchTests: XCTestCase {
         func chip(_ title: String) throws -> UIButton {
             try XCTUnwrap(visibleControls(in: strip).first { $0.configuration?.title == title }, title)
         }
-        // Every point of the bar up to the strip's edge (leaving the 4 pt dead buffer before Hex).
+        // Every point of the bar.
         let barPoints = stride(from: 0.5, to: strip.frame.maxX, by: 6).flatMap { x in
             stride(from: 0.5, to: strip.frame.maxY, by: 4).map { CGPoint(x: x, y: $0) }
         }.filter { !view.plane.point(inside: view.convert($0, to: view.plane), with: nil) }
         XCTAssertGreaterThan(barPoints.count, 200)
-        XCTAssertEqual(hex.minX - strip.frame.maxX, 4, accuracy: 0.001, "4 pt dead buffer between strip and Hex")
 
         show(.paste)
         let paste = try chip("Paste")
         for point in barPoints { XCTAssertTrue(view.hitTest(point, with: nil) === paste, "\(point)") }
         XCTAssertTrue(view.hitTest(CGPoint(x: strip.frame.maxX - 0.5, y: strip.frame.midY), with: nil) === paste)
-        let deadZone = CGPoint(x: (strip.frame.maxX + hex.minX) / 2, y: strip.frame.midY)
-        XCTAssertFalse(view.hitTest(deadZone, with: nil) === paste, "dead zone near Hex never pastes")
-        XCTAssertFalse(view.hitTest(deadZone, with: nil) === view.hexKey, "dead zone near words never dictates")
-        XCTAssertTrue(view.hitTest(CGPoint(x: hex.minX + 0.5, y: strip.frame.midY), with: nil) === view.hexKey)
-        XCTAssertTrue(view.hitTest(CGPoint(x: hex.midX, y: strip.frame.midY), with: nil) === view.hexKey)
         XCTAssertEqual(visibleControls(in: strip).map(\.configuration?.title), ["Paste"], "one Paste for VoiceOver, at the chip")
 
         show(.dictation)

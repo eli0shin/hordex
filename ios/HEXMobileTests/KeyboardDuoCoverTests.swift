@@ -2,9 +2,9 @@ import CoreGraphics
 import XCTest
 @testable import HEX
 
-/// The iPhone Duo folded, measured beside Apple's keyboard on its 466 pt cover screen: Apple's
-/// keycaps start 54.5 px of 1375 in at 2.95 px per point, and its bottom row stands on row 3's
-/// columns.
+/// The iPhone Duo folded, against Eli's screenshot of Apple's keyboard on its 466 pt cover screen
+/// (iOS 27.3, 3 px per point): q starts 18.67 pt in, p ends 16 pt from the other side, and the
+/// bottom row stands on the letters' columns.
 final class KeyboardDuoCoverTests: XCTestCase {
     private let screenWidth: CGFloat = 466
 
@@ -17,41 +17,57 @@ final class KeyboardDuoCoverTests: XCTestCase {
         ]
     }
 
-    /// Apple's keycaps start 18.5 pt in from the screen's side, so Hex's do too, counting the
+    /// Apple's keycaps start 18.67 pt in from the screen's side, so Hex's do too, counting the
     /// platter's inset whichever way iOS splits it between the view's frame and its width.
     func testCoverKeysStartAsFarInAsApples() {
         for (layout, windowInset) in coverLayouts() {
             let q = layout.key(.character("q"))!.frame
             let p = layout.key(.character("p"))!.frame
-            XCTAssertEqual(windowInset + q.minX, 18.5, accuracy: 0.5, "q on the \(layout.width) pt view")
-            XCTAssertEqual(windowInset + p.maxX, screenWidth - 18.5, accuracy: 0.5, "p on the \(layout.width) pt view")
+            XCTAssertEqual(windowInset + q.minX, 18.67, accuracy: 0.5, "q on the \(layout.width) pt view")
+            XCTAssertEqual(windowInset + p.maxX, screenWidth - 16, accuracy: 0.5, "p on the \(layout.width) pt view")
         }
     }
 
-    /// Folded, Apple's row 4 stands on row 3's columns: 123 from the edge to a gap before z,
-    /// the globe on z, space from x, and return from a gap after m to the edge.
-    func testCoverBottomRowStandsOnRowThreesColumns() {
-        for (layout, _) in coverLayouts() {
-            let gap = layout.metrics.gap
-            let q = layout.key(.character("q"))!.frame
-            let p = layout.key(.character("p"))!.frame
-            let x = layout.key(.character("x"))!.frame
-            let z = layout.key(.character("z"))!.frame
-            let m = layout.key(.character("m"))!.frame
-            let page = layout.key(.layerSwitch(.numbers))!.frame
-            let globe = layout.key(.globe)!.frame
-            let space = layout.key(.space)!.frame
-            let ret = layout.key(.returnKey)!.frame
-            let name = "\(layout.width) pt view"
-            XCTAssertEqual(page.minX, q.minX, accuracy: 0.001, name)
-            XCTAssertEqual(page.width, 1.5 * (q.width + gap) - gap, accuracy: 0.001, name)
-            XCTAssertEqual(page.maxX + gap, z.minX, accuracy: 0.001, name)
-            XCTAssertEqual(globe.minX, z.minX, accuracy: 0.001, name)
-            XCTAssertEqual(globe.width, z.width, accuracy: 0.001, name)
-            XCTAssertEqual(space.minX, x.minX, accuracy: 0.001, name)
-            XCTAssertEqual(ret.minX, m.maxX + gap, accuracy: 0.001, name)
-            XCTAssertEqual(ret.maxX, p.maxX, accuracy: 0.001, name)
+    /// Every key on the letters page and the bottom row, as Apple's on Eli's phone: x, width and
+    /// top on the screen, with the Hex key in the dictation key's place.
+    func testCoverKeysAreApples() {
+        let apple: [(KeyKind, x: CGFloat, width: CGFloat, top: CGFloat)] = [
+            (.character("q"), 18.7, 37.7, 429), (.character("p"), 412.3, 37.7, 429),
+            (.character("a"), 40.3, 37.7, 485), (.character("l"), 390.3, 37.7, 485),
+            (.shift, 18.7, 50.7, 541), (.character("z"), 84, 37.7, 541), (.delete, 399, 51, 541),
+            (.layerSwitch(.numbers), 18.7, 37.7, 597), (.globe, 62.3, 37.7, 597), (.emoji, 106, 37.7, 597),
+            (.space, 149.7, 191, 597), (.hex, 346.7, 37.7, 597), (.returnKey, 390.3, 59.7, 597),
+        ]
+        for showsBar in [true, false] {
+            let layout = KeyboardLayout(width: 466, showsGlobe: true, showsEmoji: true, posture: .cover, showsBar: showsBar)
+            // The view ends 646 pt down the 678 pt screen.
+            let viewTop = 646 - layout.totalHeight
+            for (kind, x, width, top) in apple {
+                let frame = layout.key(kind)!.frame
+                XCTAssertEqual(frame.minX, x, accuracy: 0.6, "\(kind)")
+                XCTAssertEqual(frame.width, width, accuracy: 0.6, "\(kind)")
+                XCTAssertEqual(viewTop + frame.minY, top, accuracy: 0.6, "\(kind)")
+                XCTAssertEqual(frame.height, 45, accuracy: 0.1, "\(kind)")
+            }
         }
+    }
+
+    /// Folded, row 4 stands on the letters' columns: with a globe 123, globe and emoji under q, w
+    /// and e, the Hex key under i and return from o; without one, 123 runs to z.
+    func testCoverBottomRowStandsOnTheLettersColumns() {
+        for (layout, _) in coverLayouts() {
+            func frame(_ kind: KeyKind) -> CGRect { layout.key(kind)!.frame }
+            let name = "\(layout.width) pt view"
+            for (key, letter) in [(KeyKind.layerSwitch(.numbers), "q"), (.globe, "w")] {
+                XCTAssertEqual(frame(key).minX, frame(.character(letter)).minX, accuracy: 0.001, name)
+                XCTAssertEqual(frame(key).width, frame(.character(letter)).width, accuracy: 0.001, name)
+            }
+            XCTAssertEqual(frame(.hex).maxX + layout.metrics.gap, frame(.returnKey).minX, accuracy: 0.001, name)
+            XCTAssertEqual(frame(.returnKey).minX, frame(.character("m")).maxX + layout.metrics.gap, accuracy: 0.001, name)
+            XCTAssertEqual(frame(.returnKey).maxX, frame(.character("p")).maxX, accuracy: 0.001, name)
+        }
+        let plain = KeyboardLayout(width: 466, showsEmoji: true, posture: .cover)
+        XCTAssertEqual(plain.key(.emoji)!.frame.minX, plain.key(.character("z"))!.frame.minX, accuracy: 0.001)
     }
 
     /// Everywhere else row 4's leading keys stay one letter wide from the edge, as they were.

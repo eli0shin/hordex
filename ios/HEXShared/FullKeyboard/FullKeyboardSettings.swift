@@ -427,12 +427,12 @@ struct FullKeyboardSettings {
     }
 
     /// Settings › Labs › Join the keyboard when unfolded: on the Duo unfolded and held
-    /// upright, Hex normally splits its keyboard as Apple's does there, since an extension
-    /// can't read Apple's Split Keyboard preference. On, it draws the joined keyboard instead,
-    /// at the same row heights and unfoldedTall's side inset. Off by default. Stored as
+    /// upright, Hex draws one keyboard where Apple's joined one is (iOS 27.3, which joins it unless
+    /// Apple's Split Keyboard preference, which an extension can't read, is on). Off, it splits
+    /// the keys as Apple's split keyboard does. On by default. Stored as
     /// `experiments.joinKeyboardWhenUnfolded`.
     var joinsKeyboardWhenUnfolded: Bool {
-        get { defaults?.bool(forKey: Key.joinKeyboardWhenUnfolded) ?? false }
+        get { defaults?.object(forKey: Key.joinKeyboardWhenUnfolded) as? Bool ?? true }
         nonmutating set { defaults?.set(newValue, forKey: Key.joinKeyboardWhenUnfolded) }
     }
 

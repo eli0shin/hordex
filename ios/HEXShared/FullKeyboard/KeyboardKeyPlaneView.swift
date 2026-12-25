@@ -73,6 +73,22 @@ final class KeyboardKeyPlaneView: UIView {
         }
     }
 
+    /// Rows something else has the place of: the bottom one while an iPhone dictates, row 1
+    /// under a notice where there's no bar. Their keys aren't drawn and take no touches.
+    private(set) var coveredRows: Set<Int> = []
+
+    func cover(rows: Set<Int>, animated: Bool) {
+        guard rows != coveredRows else { return }
+        coveredRows = rows
+        setNeedsDisplay()
+        guard animated, window != nil else { return }
+        UIView.transition(
+            with: self, duration: StripMotion.reducedFade,
+            options: [.transitionCrossDissolve, .allowUserInteraction, .beginFromCurrentState],
+            animations: { self.layer.displayIfNeeded() }
+        )
+    }
+
     init(engine: FullKeyboardEngine) {
         self.engine = engine
         super.init(frame: .zero)
@@ -89,7 +105,8 @@ final class KeyboardKeyPlaneView: UIView {
     /// The key area, and while you type the strip's lower half (`takesStripTouch(at:)`):
     /// this view lies over the strip, so it gets those touches before the suggestions.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        engine.layout.touchAreaFrame.contains(point) || engine.takesStripTouch(at: point)
+        if !coveredRows.isEmpty, let key = engine.layout.hitTest(point), coveredRows.contains(key.row) { return false }
+        return engine.layout.touchAreaFrame.contains(point) || engine.takesStripTouch(at: point)
             || (engine.startsTwoThumbSelection && engine.layout.stripFrame.contains(point))
     }
 
@@ -122,7 +139,7 @@ final class KeyboardKeyPlaneView: UIView {
         }
 
         for key in layout.keys {
-            guard key.frame.intersects(rect) else { continue }
+            guard key.frame.intersects(rect), !coveredRows.contains(key.row) else { continue }
             context.setAlpha(keycapAlpha)
             // Keycaps on whole device pixels, as Apple draws them: crisp edges, not half-covered ones.
             let frame = pixelAligned(key.frame)

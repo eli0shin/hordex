@@ -54,7 +54,7 @@ final class TypingLogger {
             field = layout.field
             showsGlobe = layout.showsGlobe
             horizontalInset = layout.horizontalInset
-            placement = HexKeyPlacement.current
+            placement = layout.hexPlacement
             language = layout.language
             letters = layout.letters
         }
@@ -218,7 +218,7 @@ final class TypingLogger {
             TypingLogField("safeArea", TypingLogSessionInfo.insets(current.safeArea)),
             TypingLogField("horizontalInset", .pt(layout.horizontalInset)),
             TypingLogField("globe", .bool(layout.showsGlobe)),
-            TypingLogField("hexPlacement", .string(HexKeyPlacement.current.rawValue)),
+            TypingLogField("hexPlacement", .string(layout.hexPlacement.rawValue)),
             TypingLogField("language", .string(layout.language.rawValue)),
             TypingLogField("letters", .string(layout.letters.rawValue)),
         ]

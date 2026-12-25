@@ -770,9 +770,9 @@ final class FullKeyboardEngineTests: XCTestCase {
     /// A thumb that lands low on n and slides straight down onto the space bar types a space,
     /// not the letter it landed on.
     func testRowTwoDownwardSlideOntoSpaceTypesASpace() {
-        let n = engine.layout.key(.character("n"))!
+        let b = engine.layout.key(.character("b"))!
         let space = engine.layout.key(.space)!
-        let start = CGPoint(x: n.frame.midX, y: n.frame.midY + 4)
+        let start = CGPoint(x: b.frame.midX, y: b.frame.midY + 4)
         let end = CGPoint(x: start.x, y: space.frame.minY + 8)
         engine.touchBegan(id: 1, at: start)
         engine.touchMoved(id: 1, to: end)
@@ -780,9 +780,20 @@ final class FullKeyboardEngineTests: XCTestCase {
         engine.touchEnded(id: 1, at: end)
         XCTAssertEqual(target.text, " ")
 
-        // A tap on n still types n.
-        tap(.character("n"))
-        XCTAssertEqual(target.text, " n")
+        // A tap on b still types b.
+        tap(.character("b"))
+        XCTAssertEqual(target.text, " b")
+    }
+
+    /// n stands over the Hex key: a slide from it down onto that key types n and dictates nothing.
+    func testASlideFromNOntoTheHexKeyTypesN() {
+        let n = engine.layout.key(.character("n"))!, hex = engine.layout.key(.hex)!
+        let end = CGPoint(x: n.frame.midX, y: hex.frame.midY)
+        XCTAssertEqual(engine.layout.hitTest(end)?.kind, .hex)
+        engine.touchBegan(id: 1, at: CGPoint(x: n.frame.midX, y: n.frame.midY))
+        engine.touchMoved(id: 1, to: end)
+        engine.touchEnded(id: 1, at: end)
+        XCTAssertEqual(target.text, "n")
     }
 
     /// A couple of points of drift across a key border keep the key the finger landed on;

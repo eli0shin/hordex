@@ -51,6 +51,21 @@ final class KeyboardStripView: UIView {
     /// The Hex key has a cell of its own at the strip's end (Apple's bar): a divider stands
     /// between it and the slot beside it, as between Apple's icon and its first cell.
     var dividerBesideHex = false { didSet { if dividerBesideHex != oldValue { setNeedsLayout() } } }
+    /// The strip is a card over row 1's keys, in their fill (`FullKeyboardView+NoBar`).
+    var showsCard = false {
+        didSet {
+            guard showsCard != oldValue else { return }
+            applyCard()
+        }
+    }
+    var cardRadius: CGFloat = 8.5 { didSet { if cardRadius != oldValue { applyCard() } } }
+
+    private func applyCard() {
+        layer.cornerRadius = showsCard ? cardRadius : 0
+        layer.cornerCurve = .continuous
+        backgroundColor = showsCard ? palette.keyFill : .clear
+    }
+
     /// How far the pills sit in from the strip's top and bottom (`KeyboardMetrics.stripInset`).
     var pillInset: CGFloat = 0.5 {
         didSet {
@@ -278,7 +293,7 @@ final class KeyboardStripView: UIView {
         if let tools {
             // A hint or notice takes the whole bar.
             if showsHint { setToolsOpen(false) }
-            show(tools, !showsHint)
+            show(tools, !showsHint && !isDictating)
         }
         show(undoChip, showsUndo && !showsHint)
         let showsClipboard = showsClipboard
@@ -414,7 +429,7 @@ final class KeyboardStripView: UIView {
             view.mirrored = hexOnLeading
             addSubview(view)
             tools = view
-            view.isHidden = showsFullAccessHint || notice != nil
+            view.isHidden = showsFullAccessHint || notice != nil || isDictating
         } else {
             tools?.setOpen(false, animated: false)
             tools?.removeFromSuperview()
@@ -422,6 +437,17 @@ final class KeyboardStripView: UIView {
         }
         show(clipboardHistoryButton, showsClipboardHistoryChip)
         setNeedsLayout()
+    }
+
+    /// An iPhone dictates in the bottom row with the bar still there: its tools close and leave
+    /// with their arrow until it ends, or Paste and Undo could change the text it goes into.
+    var isDictating = false {
+        didSet {
+            guard isDictating != oldValue, let tools else { return }
+            if isDictating { setToolsOpen(false) }
+            show(tools, !isDictating && !showsFullAccessHint && notice == nil)
+            updateDividers(animated: true)
+        }
     }
 
     func setToolsOpen(_ open: Bool, animated: Bool = true) {
@@ -487,6 +513,7 @@ final class KeyboardStripView: UIView {
     }
 
     private func applyPalette() {
+        applyCard()
         statusLabel.textColor = palette.textMuted
         var paste = pasteControl.configuration
         paste?.baseForegroundColor = palette.stripText
@@ -648,7 +675,7 @@ final class KeyboardStripView: UIView {
             frames[2] = besideHexFrame
         }
         let besideArrow = 2 - besideHex
-        if tools != nil, filled.contains(besideArrow), !bubbled.contains(besideArrow) {
+        if tools != nil, !isDictating, filled.contains(besideArrow), !bubbled.contains(besideArrow) {
             let edge = hexOnLeading ? wordsRange.upperBound : wordsRange.lowerBound
             frames[3] = CGRect(x: edge - 0.5, y: y, width: 1, height: lineH)
         }

@@ -6,8 +6,9 @@ import UIKit
 /// Dictation › Show what I say): the keys go and the words have their space, the settled
 /// words in the keys' ink and the tentative tail muted, the newest line always in view with
 /// whole lines above it. It takes every touch where the keys were, so nothing types while it
-/// shows, and a tap on it finishes the dictation as Done does; the recording bar above and the
-/// globe stay as they are.
+/// shows, and a tap on it finishes the dictation as Done does. On an iPhone it runs from the
+/// keyboard's top to the bottom row, where the recording panel is; on an iPad the recording bar
+/// above and the globe stay as they are.
 @MainActor
 final class LiveDictationPreviewView: UIView {
     var palette = FullKeyboardPalette(isDark: false) { didSet { if palette != oldValue { render() } } }
@@ -233,7 +234,7 @@ final class LiveDictationPreviewHost {
         self.preview = preview
         layout()
         guard keyboard.window != nil else {
-            keyboard.plane.alpha = 0
+            Self.setKeys(keyboard, alpha: 0)
             return preview
         }
         let moves = !UIAccessibility.isReduceMotionEnabled
@@ -244,7 +245,7 @@ final class LiveDictationPreviewHost {
             preview.transform = .identity
         }
         Self.spring(moves ? Motion.keysOut : 0.2) {
-            keyboard.plane.alpha = 0
+            Self.setKeys(keyboard, alpha: 0)
         }
         return preview
     }
@@ -259,7 +260,7 @@ final class LiveDictationPreviewHost {
             Self.log.notice("live: preview drew \(cost.updates, privacy: .public) updates, \(String(format: "%.2f", cost.averageMS), privacy: .public) ms on average, \(String(format: "%.2f", cost.slowestMS), privacy: .public) at most")
         }
         guard keyboard.window != nil else {
-            keyboard.plane.alpha = 1
+            Self.setKeys(keyboard, alpha: 1)
             preview.removeFromSuperview()
             return
         }
@@ -271,8 +272,14 @@ final class LiveDictationPreviewHost {
             preview.removeFromSuperview()
         }
         Self.spring(moves ? Motion.keysIn : 0.2) {
-            keyboard.plane.alpha = 1
+            Self.setKeys(keyboard, alpha: 1)
         }
+    }
+
+    /// The keys, and on an iPhone the bar above them, whose place the words take too.
+    private static func setKeys(_ keyboard: FullKeyboardView, alpha: CGFloat) {
+        keyboard.plane.alpha = alpha
+        if keyboard.engine.layout.recordingRow != nil { keyboard.stripView.alpha = alpha }
     }
 
     private static let log = Logger(subsystem: "anomaly.hex.mobile.keyboard", category: "capture-probe")
@@ -286,12 +293,23 @@ final class LiveDictationPreviewHost {
         )
     }
 
-    /// Where the keys were, under the recording bar to the keyboard's bottom.
+    /// Where the keys were: an iPhone's from the keyboard's top to the bottom row, an iPad's from
+    /// under the recording bar to the keyboard's bottom.
     func layout() {
         guard let preview, let keyboard else { return }
         let layout = keyboard.engine.layout
         preview.frame = layout.keysAreaFrame.offsetBy(dx: keyboard.plane.frame.minX, dy: keyboard.plane.frame.minY)
         let column = layout.liveColumn
+        if let row = layout.recordingRow {
+            preview.frame = CGRect(x: keyboard.plane.frame.minX, y: keyboard.plane.frame.minY, width: layout.width, height: row.band.minY)
+            preview.globeFrame = nil
+            preview.textInsets = UIEdgeInsets(
+                top: LiveWordsView.edge + 4, left: column.lowerBound + 6,
+                bottom: 6, right: preview.bounds.width - column.upperBound + 6
+            )
+            preview.orientation = keyboard.orientation
+            return
+        }
         var bottom: CGFloat = 10
         // The globe keeps working where the keyboard has one: its button is above the words.
         if let globe = layout.key(.globe), !keyboard.globeButton.isHidden {

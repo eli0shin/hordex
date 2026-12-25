@@ -259,7 +259,7 @@ extension FullKeyboardEngineTests {
         XCTAssertNil(engine.autocorrect.decoderBaselineKeys)
     }
 
-    func testAdaptiveTouchKeepsEachKeyboardSizeOrientationInsetAndHexKeySideApart() throws {
+    func testAdaptiveTouchKeepsEachKeyboardSizeOrientationAndInsetApart() throws {
         let touch = adaptive()
         let initialPitch = try XCTUnwrap(touch.geometry?.pitch)
         try teach(touch, dx: 0.2)
@@ -275,7 +275,7 @@ extension FullKeyboardEngineTests {
         engine.horizontalInset = 0
         XCTAssertTrue(touch.isActive)
         engine.hexPlacement = .stripLeading
-        XCTAssertFalse(touch.isActive, "the Hex key on the other side is another grip")
+        XCTAssertTrue(touch.isActive, "an iPhone's Hex key has one place, whatever a floating iPad's has")
         engine.hexPlacement = .stripTrailing
         engine.width = 440
         XCTAssertFalse(touch.isActive, "another iPhone's width")
