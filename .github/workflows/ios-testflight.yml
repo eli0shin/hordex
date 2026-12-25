@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     environment: signed-release # Only dev can deploy to it.
     timeout-minutes: 15
-    # One at a time, so each sees which builds are up already. None is dropped.
+    # One at a time, so each sees which builds are up already. One that a newer commit's build
+    # overtook uploads nothing.
     concurrency:
       group: ios-testflight
       cancel-in-progress: false

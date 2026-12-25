@@ -24,7 +24,8 @@ internal group **Testers** gets it by itself. The **iPhone app** workflow
 What to know:
 
 - **Build number:** the commit's time, UTC, so builds sort in the order their commits merged. Once a
-  newer commit's build is up, an older commit's job uploads nothing. To upload `dev`
+  newer commit's build is up, an older commit's job uploads nothing. That also happens when two merges
+  land close together and the later one is ready first; its build has both. To upload `dev`
   again, run the workflow by hand on `dev`; the number gets `.1`, `.2` and so on. The version stays at
   `MARKETING_VERSION`.
 - **Internal only:** builds are marked for internal testing, so they can't go to external testers or

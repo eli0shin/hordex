@@ -26,8 +26,15 @@ trap 'rm -f "$log"' EXIT
 
 # xtool_build <folder>: builds the project there and sets app to what it made.
 xtool_build() {
-  local start=$SECONDS
-  if ! (cd "$1" && xtool dev build "${build[@]}") > "$log" 2>&1; then
+  local start=$SECONDS code=0
+  # A build in CI once hung. One takes about 5 minutes.
+  (cd "$1" && exec timeout --signal=KILL --foreground 15m xtool dev build "${build[@]}") > "$log" 2>&1 || code=$?
+  if [ "$code" = 137 ]; then
+    echo "linux-build.sh: xtool was killed, after $((SECONDS - start)) s. Its last progress, and what still runs:" >&2
+    tr '\r' '\n' < "$log" | grep -aoE '\[[0-9.]+%\].*' | tail -5 | cut -c1-200 >&2
+    ps -eo pid,ppid,etimes,time,stat,wchan:20,args --sort=etimes | cut -c1-200 >&2
+    exit 1
+  elif [ "$code" != 0 ]; then
     # Hordex's logs are public and Apple's SDK isn't: only errors, and none of the SDK's own lines.
     tr '\r' '\n' < "$log" | awk -v sdk="$XTL_XCODE_APP" '
       index($0, sdk) { shown = 0; next }
