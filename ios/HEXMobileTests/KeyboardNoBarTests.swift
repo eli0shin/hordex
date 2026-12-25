@@ -172,6 +172,61 @@ final class KeyboardNoBarTests: XCTestCase {
             XCTAssertEqual(words.frame.maxY, row.band.minY, accuracy: 0.001)
         }
     }
+
+    /// With Live words out of the bar it stays while an iPhone dictates, for its suggestions alone:
+    /// Paste or Undo would change the text the dictation goes into.
+    func testDictatingClosesTheBarsToolsAndPaste() throws {
+        let settings = FullKeyboardSettings()
+        let wasOn = settings.barTools
+        settings.barTools = true
+        defer { settings.barTools = wasOn }
+        let (view, _, model) = keyboard()
+        let tools = try XCTUnwrap(view.stripView.tools)
+        func dictate(_ state: KeyboardDictationState) {
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: false, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: state, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+        }
+        func paste() -> Bool {
+            view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Paste dictation" && !$0.isHidden }
+        }
+        func stoppedNotice() -> Bool {
+            view.stripView.words.subviews.contains { $0 is FullAccessHintView && !$0.isHidden }
+        }
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(paste())
+        view.debugToggleTools()
+        XCTAssertTrue(tools.isOpen)
+
+        dictate(.recording)
+        XCTAssertFalse(view.stripView.isHidden, "the suggestions carry on")
+        XCTAssertFalse(tools.isOpen)
+        XCTAssertTrue(tools.isHidden, "nor can the arrow open them again")
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertFalse(paste())
+        model.showStoppedNote(45)
+        view.refreshStrip()
+        XCTAssertFalse(stoppedNotice(), "it has a Paste of its own")
+
+        dictate(.ready)
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(stoppedNotice())
+        model.showStoppedNote(nil)
+        view.refreshStrip()
+        XCTAssertFalse(tools.isOpen)
+        XCTAssertFalse(tools.isHidden)
+        model.offeredDictation = "hello"
+        view.refreshStrip()
+        XCTAssertTrue(paste())
+    }
 }
 
 @MainActor

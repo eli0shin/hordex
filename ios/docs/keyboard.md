@@ -54,7 +54,8 @@ A dictation takes the keys' space and never changes the keyboard's height. The b
 at the left, the moving dots, and ✓, a blue key exactly where the Hex key and return were, so the
 same spot starts and finishes (`KeyboardLayout.recordingRow`; on a number pad ✓ has the Hex
 key's corner and ✕ delete's). With Live words In bar the words are above it, from the keyboard's
-top; with it off the keys above stay. A Home-button iPhone's globe is away until the
+top; with it off the keys above stay, and so does the bar with its suggestions, but not its Paste
+or its tools. A Home-button iPhone's globe is away until the
 dictation ends. An iPad records in its bar, as before.
 
 ## Fields without a bar
@@ -1399,7 +1400,8 @@ a wide bar (a turned iPhone, an iPad) the tools stay together beside the arrow, 
 | Hide keyboard | Puts the keyboard away |
 | Settings | Opens Settings › Keyboard (`KeyboardLaunchRequest.keyboardSettings`) |
 
-- **When it closes:** typing, dictating, a new field and every tool but Undo close it. A notice or
+- **When it closes:** typing, dictating, a new field and every tool but Undo close it, and the
+  arrow is away until the dictation ends. A notice or
   the Full Access hint takes the whole bar, arrow included. Style and Translation need Full
   Access and show that hint without it.
 - **A blue dot** on the arrow, or on Clipboard while the tools are open, says something was

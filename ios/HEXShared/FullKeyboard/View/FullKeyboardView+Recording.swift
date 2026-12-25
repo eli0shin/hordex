@@ -16,10 +16,11 @@ extension FullKeyboardView {
         if recording { closeEmojiPanel(); closeClipboardPanel(); hideModelNotice() }
         let animated = window != nil
         let travels = animated && !StripMotion.reduced && engine.layout.key(.hex).map { $0.row < 0 } == true
-        // In the bottom row the panel leaves the bar to the suggestions, which carry on.
+        // In the bottom row the panel leaves the bar to the suggestions, which carry on alone.
         let inKeys = engine.layout.recordingRow != nil
         let covered: [UIView] = inKeys ? [hexKey] : [stripView, hexKey]
         stripView.holdsStill = !inKeys && (recording || recordingPanel != nil)
+        stripView.isDictating = inKeys && recording
         syncCoveredRows()
         setNeedsLayout()
         if recording {
