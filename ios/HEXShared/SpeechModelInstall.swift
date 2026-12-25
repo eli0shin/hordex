@@ -302,15 +302,14 @@ nonisolated enum StallWatch {
                             last = now
                             since = tick
                         } else if tick - since >= limit {
-                            work.cancel()
-                            outcome.finish(.failure(Stalled()))
+                            outcome.end(Stalled())
                             return
                         }
                     }
                 }
             }
         } onCancel: {
-            outcome.cancel()
+            outcome.end(CancellationError())
         }
     }
 }
@@ -359,10 +358,13 @@ private nonisolated final class StallOutcome<T: Sendable>: @unchecked Sendable {
         target?.resume(with: result)
     }
 
-    func cancel() {
+    /// Gives up on the operation. The error is settled before the operation is cancelled: a step
+    /// that can't throw, such as Apple's status call, may answer once cancelled, and that answer
+    /// must not win.
+    func end(_ error: Error) {
+        finish(.failure(error))
         let running = lock.withLock { work }
         running?.cancel()
-        finish(.failure(CancellationError()))
     }
 }
 

@@ -4356,6 +4356,38 @@ final class StallWatchTests: XCTestCase {
         XCTAssertEqual(cancelled.value, 1, "the operation was told to stop")
     }
 
+    func testAStalledOperationsLateAnswerIsNeverUsed() async {
+        // A status call can't throw, so a hung one may answer once it's cancelled. Cancelled
+        // before the stall was settled, that answer could win and start a download. This one
+        // answers as soon as it's cancelled, so it races the watch each time.
+        for _ in 0..<300 {
+            do {
+                let answer = try await StallWatch.run(limit: .milliseconds(2), poll: .milliseconds(1), progress: { 0 }) {
+                    while !Task.isCancelled { await Task.yield() }
+                    return "late answer"
+                }
+                XCTFail("stalled, but got \(answer)")
+            } catch {
+                XCTAssertTrue(error is StallWatch.Stalled, "\(error)")
+            }
+        }
+    }
+
+    func testACancelledCallerNeverGetsTheOperationsAnswer() async {
+        for _ in 0..<300 {
+            let task = Task {
+                try await StallWatch.run(limit: .seconds(30), progress: { nil }) {
+                    while !Task.isCancelled { await Task.yield() }
+                    return "late answer"
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(1))
+            task.cancel()
+            let result = await task.result
+            XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError, "\($0)") }
+        }
+    }
+
     func testANilReadingPausesTheWatch() async throws {
         // Core ML's compile reports nothing for longer than the limit; it isn't a stall.
         let value = try await StallWatch.run(limit: .milliseconds(100), poll: .milliseconds(20), progress: { nil }) {
