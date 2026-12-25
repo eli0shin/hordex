@@ -13,7 +13,7 @@ Dictate, and four rows that each open a short page, then **iOS Settings ↗**
 (Hex's page in iOS Settings), **Run setup again** and **What's new** (see
 [What's new](#whats-new)), and last **Privacy
 policy**, **Support**, **Send feedback** (only in a build with a report key; see
-[Send feedback](#send-feedback)), **Rate Hex on the App Store** and **Hex for Mac, Windows &
+[Send feedback](#send-feedback)), **Hex for Mac, Windows &
 Linux** (the desktop app, at `https://anoma.ly/hex`), then **Acknowledgements**.
 After 10 completed dictations (counted silently in the App Group under
 `successful_dictation_count`), the container app invokes Apple's native StoreKit review
@@ -137,7 +137,7 @@ When it shows by itself (`WhatsNew`, `WhatsNewMoment`):
   updating has `onboarding.completed`, so the list is due.
 - Only on a plain open, over Home itself: it waits 1 s after Hex comes to the front, then
   shows only if no link opened Hex since it was last in the background (the keyboard's
-  hand-off or Open Hex, a Hex words file, setup), no setup sheet, Settings page or other
+  hand-off or Open Hordex, a Hex words file, setup), no setup sheet, Settings page or other
   sheet is showing, nothing is recording or transcribing, Hex isn't asking for the
   microphone and Hex is active. Otherwise it waits for the next open.
 - The keyboard never reads or shows it, and it downloads nothing.
@@ -192,16 +192,10 @@ Send feedback (row)
 - **Pictures** (`FeedbackImage`): re-encoded as JPEG at 80% with the longest side at most
   2048 px (HEIC included). Limits are checked before sending: message 20,000 characters,
   subject 200, 5 pictures, 10 MiB each, 20 MiB in all.
-- **Report key**: `BELLHOP_REPORT_KEY` in `HEXMobile/Feedback.xcconfig`, committed: a
-  Bellhop report key is publishable and safe to ship (Android keeps its own in
-  `android/gradle.properties`). It reaches the app as Info.plist's `BellhopReportKey`; no Swift
-  file holds it. A gitignored `HEXMobile/Feedback.local.xcconfig`, included after it, overrides
-  it: written locally, or by `ci_scripts/ci_post_clone.sh` from an Xcode Cloud
-  `BELLHOP_REPORT_KEY` secret if one is set. An empty key means no Send feedback row. To rotate
-  it, make a new key and revoke the old one in Bellhop › Settings › Report keys, change the
-  xcconfig (or set the override), and ship a build: builds with the old key then say feedback
-  is unavailable. Each send that works logs `feedback sent as #<number>` (subsystem
-  `anomaly.hex.mobile`, category `feedback`).
+- **Report key**: `BELLHOP_REPORT_KEY` in `HEXMobile/Feedback.xcconfig`, reaching the app as
+  Info.plist's `BellhopReportKey`. Hordex leaves it empty so nothing reports to Anomaly: there is
+  no Send feedback row, and the form can't send. Each send that works logs
+  `feedback sent as #<number>` (subsystem `anomaly.hex.mobile`, category `feedback`).
 - **Simulator proof** (debug builds only): `--feedback-log-request` writes each request
   (headers without the key, the payload, each picture's bytes and pixel size) and each answer
   to Documents/feedback-requests; `--feedback-key <key>` and `--feedback-endpoint <url>`

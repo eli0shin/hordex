@@ -406,7 +406,7 @@ final class ParakeetUltraDownload {
         case .waiting(_, let seconds?):
             String(localized: "The multilingual model's download stopped. Trying again in \(seconds) s.")
         case .waiting(_, nil):
-            String(localized: "The multilingual model's download resumes when you open Hex.")
+            String(localized: "The multilingual model's download resumes when you open Hordex.")
         case .loading:
             String(localized: "Getting the multilingual model ready")
         case .failed(let message):

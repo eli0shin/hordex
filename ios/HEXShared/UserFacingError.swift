@@ -86,7 +86,7 @@ nonisolated enum UserFacingError {
         case .isBusy:
             String(localized: "The microphone is busy. Try again.")
         case .cannotStartRecording, .cannotStartPlaying:
-            String(localized: "Open Hex, then try again.")
+            String(localized: "Open Hordex, then try again.")
         case .mediaServicesFailed:
             String(localized: "Audio restarted on this iPhone. Try again.")
         case .resourceNotAvailable:

@@ -307,7 +307,7 @@ private struct OnboardingSetupPage: View {
                 HexMarkView(size: 56)
                     .padding(.bottom, 10)
                     .onboardingStagger(0)
-                OnboardingTitle("Setting up Hex")
+                OnboardingTitle("Setting up Hordex")
                     .onboardingStagger(1)
                 HStack(spacing: 6) {
                     Text(model.isReady ? "Ready" : model.downloads ? "Downloading" : "Preparing")
@@ -529,7 +529,7 @@ private struct OnboardingPermissionsPage: View {
                 Rectangle().fill(HexTheme.borderWeak).frame(height: 0.5)
                 OnboardingPermissionRow(
                     icon: "keyboard",
-                    title: "Hex Keyboard",
+                    title: "Hordex Keyboard",
                     detail: "With Full Access",
                     done: keyboardDone,
                     actionTitle: "Open Settings"
@@ -542,7 +542,7 @@ private struct OnboardingPermissionsPage: View {
             .onboardingStagger(2)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Keyboards  ›  Hex Keyboard  ›  Allow Full Access")
+                Text("Keyboards  ›  Hordex Keyboard  ›  Allow Full Access")
                 Button {
                     withAnimation(HexMotion.reducedFade) { showsKeyboardFallback.toggle() }
                 } label: {
@@ -551,7 +551,7 @@ private struct OnboardingPermissionsPage: View {
                 }
                 .buttonStyle(.plain)
                 if showsKeyboardFallback {
-                    Text("General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hex")
+                    Text("General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hordex")
                         .transition(.opacity)
                 }
             }
@@ -661,7 +661,7 @@ struct OnboardingModelWait: View {
                 VStack(spacing: 6) {
                     OnboardingQuietButton(title: "Continue without a model", action: onWithoutModel)
                     Text(model.keyboardDictates
-                        ? "The Hex keyboard dictates with Apple's speech recognition until it downloads."
+                        ? "The Hordex keyboard dictates with Apple's speech recognition until it downloads."
                         : model.downloads ? "Dictation won't work until the speech model downloads." : "Dictation won't work until speech recognition is ready.")
                         .font(.subheadline)
                         .foregroundStyle(HexTheme.textFaint)
@@ -753,7 +753,7 @@ private struct OnboardingPracticePage: View {
                         if complete {
                             Text("It types wherever your cursor is, in any app.")
                         } else {
-                            Text("Switch to Hex with \(Image(systemName: "globe")), then tap the Hex key.")
+                            Text("Switch to Hordex with \(Image(systemName: "globe")), then tap the Hex key.")
                         }
                     }
                     .font(.body)
@@ -779,12 +779,12 @@ private struct OnboardingPracticePage: View {
                     if otherInput && !complete && monitor.fullAccessOn {
                         practiceNote(
                             icon: "hand.raised",
-                            Text("That wasn't Hex. Tap the Hex key on the Hex keyboard.")
+                            Text("That wasn't Hordex. Tap the Hex key on the Hordex keyboard.")
                         )
                     } else if hexKeyboardMissing && !complete {
                         practiceNote(
                             icon: "keyboard",
-                            Text("Don't see the Hex key? Tap \(Image(systemName: "globe")) until the Hex keyboard appears.")
+                            Text("Don't see the Hex key? Tap \(Image(systemName: "globe")) until the Hordex keyboard appears.")
                         )
                     }
 
@@ -1046,8 +1046,8 @@ private struct OnboardingReadyPage: View {
         switch left {
         case .nothing, .model: Text("Tap the Hex key in any app to talk.")
         case .microphone: Text("Allow the microphone in Settings.")
-        case .keyboard: Text("Add the Hex keyboard in Settings.")
-        case .fullAccess: Text("Use the Hex keyboard once to finish.")
+        case .keyboard: Text("Add the Hordex keyboard in Settings.")
+        case .fullAccess: Text("Use the Hordex keyboard once to finish.")
         }
     }
 }

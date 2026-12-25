@@ -8,9 +8,9 @@ import UIKit
 @Observable
 final class KeyboardSetupMonitor {
     #if HEX_RESEARCH
-    static let keyboardBundleID = "anomaly.hex.mobile.research.keyboard"
+    static let keyboardBundleID = "com.eli0shin.hordex.research.keyboard"
     #else
-    static let keyboardBundleID = "anomaly.hex.mobile.keyboard"
+    static let keyboardBundleID = "com.eli0shin.hordex.keyboard"
     #endif
 
     private let bridge: KeyboardBridge
@@ -242,7 +242,7 @@ struct SetupSheet: View {
         guard needsKeyboardCheck else { return nil }
         return monitor.fullAccess == .off
             ? String(localized: "Turn on Allow Full Access in Settings for dictation, haptics and copy and paste in the keyboard.")
-            : String(localized: "Switch to Hex below to confirm.")
+            : String(localized: "Switch to Hordex below to confirm.")
     }
 
     private var content: some View {
@@ -271,7 +271,7 @@ struct SetupSheet: View {
 
             VStack(spacing: 0) {
                 row(
-                    title: "Hex Keyboard",
+                    title: "Hordex Keyboard",
                     status: keyboardStatus,
                     icon: monitor.keyboardAdded == true ? .done : .todo
                 )
@@ -331,8 +331,8 @@ struct SetupSheet: View {
                     "",
                     text: $checkText,
                     prompt: (checkFocused
-                        ? Text("Switch to Hex with \(Image(systemName: "globe"))")
-                        : Text("Tap here, then switch to Hex with \(Image(systemName: "globe"))"))
+                        ? Text("Switch to Hordex with \(Image(systemName: "globe"))")
+                        : Text("Tap here, then switch to Hordex with \(Image(systemName: "globe"))"))
                         .foregroundStyle(HexTheme.textMuted)
                 )
                 .font(.body)

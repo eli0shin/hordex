@@ -154,12 +154,12 @@
         }
       }
     },
-    "Allow Speech Recognition for Hex in Settings. It runs on this iPhone." : {
+    "Allow Speech Recognition for Hordex in Settings. It runs on this iPhone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”中允许 Hex 使用语音识别。识别在这台 iPhone 上进行。"
+            "value" : "请在“设置”中允许 Hordex 使用语音识别。识别在这台 iPhone 上进行。"
           }
         }
       }
@@ -206,12 +206,12 @@
         }
       }
     },
-    "On iOS 18, dictations translate only with Hex open." : {
+    "On iOS 18, dictations translate only with Hordex open." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iOS 18 上，只有 Hex 打开时听写才会翻译。"
+            "value" : "在 iOS 18 上，只有 Hordex 打开时听写才会翻译。"
           }
         }
       }
@@ -256,12 +256,12 @@
         }
       }
     },
-    "iOS 18 translates only with Hex open" : {
+    "iOS 18 translates only with Hordex open" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS 18 仅在 Hex 打开时翻译"
+            "value" : "iOS 18 仅在 Hordex 打开时翻译"
           }
         }
       }
@@ -346,12 +346,12 @@
         }
       }
     },
-    "Opens Hex's Settings" : {
+    "Opens Hordex's Settings" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex 的设置"
+            "value" : "打开 Hordex 的设置"
           }
         }
       }
@@ -1068,12 +1068,12 @@
         }
       }
     },
-    "English cleanup runs in the Hex app; in the keyboard, the smaller rules run." : {
+    "English cleanup runs in the Hordex app; in the keyboard, the smaller rules run." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "英文清理在 Hex App 中运行；键盘中只运行较小的清理规则。"
+            "value" : "英文清理在 Hordex App 中运行；键盘中只运行较小的清理规则。"
           }
         }
       }
@@ -1302,6 +1302,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用 Hex 听写"
+          }
+        }
+      }
+    },
+    "Dictate with Hordex" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 Hordex 听写"
           }
         }
       }
@@ -1796,12 +1806,12 @@
         }
       }
     },
-    "General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hex" : {
+    "General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通用  ›  键盘  ›  键盘  ›  添加新键盘  ›  Hex"
+            "value" : "通用  ›  键盘  ›  键盘  ›  添加新键盘  ›  Hordex"
           }
         }
       }
@@ -1909,22 +1919,22 @@
         }
       }
     },
-    "Hex Keyboard" : {
+    "Hordex Keyboard" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hex Keyboard"
+            "value" : "Hordex Keyboard"
           }
         }
       }
     },
-    "The Hex keyboard will record each tap and the text you type or dictate, including text around the cursor, for 14 days. Logs stay on this iPhone. Password, code and card fields are never recorded." : {
+    "The Hordex keyboard will record each tap and the text you type or dictate, including text around the cursor, for 14 days. Logs stay on this iPhone. Password, code and card fields are never recorded." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hex 键盘会记录每一次轻点，以及你输入或听写的文字（包括光标周围的文字），保留 14 天。日志保存在这台 iPhone 上。密码、验证码和银行卡字段永远不会被记录。"
+            "value" : "Hordex 键盘会记录每一次轻点，以及你输入或听写的文字（包括光标周围的文字），保留 14 天。日志保存在这台 iPhone 上。密码、验证码和银行卡字段永远不会被记录。"
           }
         }
       }
@@ -2009,12 +2019,12 @@
         }
       }
     },
-    "A duration warms the mic when you open Hex, so keyboard dictation starts at once and your music keeps playing. Shows iOS’s orange mic indicator while active." : {
+    "A duration warms the mic when you open Hordex, so keyboard dictation starts at once and your music keeps playing. Shows iOS’s orange mic indicator while active." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择时长后，打开 Hex 时麦克风便会保持就绪，让键盘听写即刻开始，音乐继续播放。启用期间，iOS 会显示橙色麦克风指示灯。"
+            "value" : "选择时长后，打开 Hordex 时麦克风便会保持就绪，让键盘听写即刻开始，音乐继续播放。启用期间，iOS 会显示橙色麦克风指示灯。"
           }
         }
       }
@@ -2089,12 +2099,12 @@
         }
       }
     },
-    "Keyboards  ›  Hex Keyboard  ›  Allow Full Access" : {
+    "Keyboards  ›  Hordex Keyboard  ›  Allow Full Access" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "键盘  ›  Hex Keyboard  ›  允许完全访问"
+            "value" : "键盘  ›  Hordex Keyboard  ›  允许完全访问"
           }
         }
       }
@@ -2555,12 +2565,12 @@
         }
       }
     },
-    "Open Hex" : {
+    "Open Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex"
+            "value" : "打开 Hordex"
           }
         }
       }
@@ -2575,22 +2585,22 @@
         }
       }
     },
-    "Downloads in Hex on Wi-Fi" : {
+    "Downloads in Hordex on Wi-Fi" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Hex 中通过 Wi-Fi 下载"
+            "value" : "在 Hordex 中通过 Wi-Fi 下载"
           }
         }
       }
     },
-    "Open Hex, then try again." : {
+    "Open Hordex, then try again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请打开 Hex，然后重试。"
+            "value" : "请打开 Hordex，然后重试。"
           }
         }
       }
@@ -2965,22 +2975,22 @@
         }
       }
     },
-    "Settings › Apps › Hex › Paste from Other Apps › Allow" : {
+    "Settings › Apps › Hordex › Paste from Other Apps › Allow" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置 › App › Hex › 从其他App粘贴 › 允许"
+            "value" : "设置 › App › Hordex › 从其他App粘贴 › 允许"
           }
         }
       }
     },
-    "To paste without being asked, go to Settings, Apps, Hex, Paste from Other Apps, and choose Allow." : {
+    "To paste without being asked, go to Settings, Apps, Hordex, Paste from Other Apps, and choose Allow." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若要粘贴时不再询问，请前往“设置”>“App”>“Hex”>“从其他App粘贴”，然后选择“允许”。"
+            "value" : "若要粘贴时不再询问，请前往“设置”>“App”>“Hordex”>“从其他App粘贴”，然后选择“允许”。"
           }
         }
       }
@@ -3105,16 +3115,6 @@
         }
       }
     },
-    "Rate Hex on the App Store" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 App Store 为 Hex 评分"
-          }
-        }
-      }
-    },
     "Ready" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3135,12 +3135,12 @@
         }
       }
     },
-    "Dictate once with the Hex keyboard, then check back here." : {
+    "Dictate once with the Hordex keyboard, then check back here." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先用 Hex 键盘听写一次，再回来这里查看。"
+            "value" : "先用 Hordex 键盘听写一次，再回来这里查看。"
           }
         }
       }
@@ -3255,12 +3255,12 @@
         }
       }
     },
-    "Set up Hex" : {
+    "Set up Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置 Hex"
+            "value" : "设置 Hordex"
           }
         }
       }
@@ -3445,12 +3445,12 @@
         }
       }
     },
-    "Lets the keyboard dictate without opening Hex." : {
+    "Lets the keyboard dictate without opening Hordex." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让键盘无需打开 Hex 即可听写。"
+            "value" : "让键盘无需打开 Hordex 即可听写。"
           }
         }
       }
@@ -3575,12 +3575,12 @@
         }
       }
     },
-    "Switch to Hex with %@, then tap the Hex key." : {
+    "Switch to Hordex with %@, then tap the Hex key." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用 %@ 切换到 Hex，然后轻点 Hex 键。"
+            "value" : "用 %@ 切换到 Hordex，然后轻点 Hex 键。"
           }
         }
       }
@@ -3595,12 +3595,12 @@
         }
       }
     },
-    "Tap here, then switch to Hex with %@" : {
+    "Tap here, then switch to Hordex with %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点这里，然后用 %@ 切换到 Hex"
+            "value" : "轻点这里，然后用 %@ 切换到 Hordex"
           }
         }
       }
@@ -3838,12 +3838,12 @@
         }
       }
     },
-    "Warm Hex Keyboard" : {
+    "Warm Hordex Keyboard" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让 Hex 键盘待命"
+            "value" : "让 Hordex 键盘待命"
           }
         }
       }
@@ -3981,12 +3981,12 @@
         }
       }
     },
-    "Setting up Hex" : {
+    "Setting up Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在设置 Hex"
+            "value" : "正在设置 Hordex"
           }
         }
       }
@@ -4171,12 +4171,12 @@
         }
       }
     },
-    "The Hex keyboard dictates with Apple's speech recognition until it downloads." : {
+    "The Hordex keyboard dictates with Apple's speech recognition until it downloads." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下载完成前，Hex 键盘使用 Apple 的语音识别听写。"
+            "value" : "下载完成前，Hordex 键盘使用 Apple 的语音识别听写。"
           }
         }
       }
@@ -4261,22 +4261,22 @@
         }
       }
     },
-    "Add the Hex keyboard in Settings." : {
+    "Add the Hordex keyboard in Settings." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”中添加 Hex 键盘。"
+            "value" : "请在“设置”中添加 Hordex 键盘。"
           }
         }
       }
     },
-    "Use the Hex keyboard once to finish." : {
+    "Use the Hordex keyboard once to finish." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用一次 Hex 键盘即可完成。"
+            "value" : "使用一次 Hordex 键盘即可完成。"
           }
         }
       }
@@ -4351,12 +4351,12 @@
         }
       }
     },
-    "Switch to Hex below to confirm." : {
+    "Switch to Hordex below to confirm." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在下方切换到 Hex 即可确认。"
+            "value" : "在下方切换到 Hordex 即可确认。"
           }
         }
       }
@@ -4371,12 +4371,12 @@
         }
       }
     },
-    "Switch to Hex with %@" : {
+    "Switch to Hordex with %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用 %@ 切换到 Hex"
+            "value" : "用 %@ 切换到 Hordex"
           }
         }
       }
@@ -4621,22 +4621,22 @@
         }
       }
     },
-    "Don't see the Hex key? Tap %@ until the Hex keyboard appears." : {
+    "Don't see the Hex key? Tap %@ until the Hordex keyboard appears." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看不到 Hex 键？轻点 %@，直到出现 Hex 键盘。"
+            "value" : "看不到 Hex 键？轻点 %@，直到出现 Hordex 键盘。"
           }
         }
       }
     },
-    "That wasn't Hex. Tap the Hex key on the Hex keyboard." : {
+    "That wasn't Hordex. Tap the Hex key on the Hordex keyboard." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这不是 Hex 输入的。请轻点 Hex 键盘上的 Hex 键。"
+            "value" : "这不是 Hordex 输入的。请轻点 Hordex 键盘上的 Hex 键。"
           }
         }
       }
@@ -4691,12 +4691,12 @@
         }
       }
     },
-    "When you switch to Hex" : {
+    "When you switch to Hordex" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切换到 Hex 时"
+            "value" : "切换到 Hordex 时"
           }
         }
       }
@@ -4911,12 +4911,12 @@
         }
       }
     },
-    "The multilingual model's download resumes when you open Hex." : {
+    "The multilingual model's download resumes when you open Hordex." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex 后，多语言模型会继续下载。"
+            "value" : "打开 Hordex 后，多语言模型会继续下载。"
           }
         }
       }
@@ -5001,32 +5001,32 @@
         }
       }
     },
-    "Settings › Apps › Hex › Keyboards" : {
+    "Settings › Apps › Hordex › Keyboards" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置 › App › Hex › 键盘"
+            "value" : "设置 › App › Hordex › 键盘"
           }
         }
       }
     },
-    "Settings, Apps, Hex, Keyboards" : {
+    "Settings, Apps, Hordex, Keyboards" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置，App，Hex，键盘"
+            "value" : "设置，App，Hordex，键盘"
           }
         }
       }
     },
-    "Opens Hex's setup" : {
+    "Opens Hordex's setup" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex 的设置步骤"
+            "value" : "打开 Hordex 的设置步骤"
           }
         }
       }
@@ -5197,12 +5197,12 @@
         }
       }
     },
-    "Downloads after you first use the Hex keyboard." : {
+    "Downloads after you first use the Hordex keyboard." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "首次使用 Hex 键盘后开始下载。"
+            "value" : "首次使用 Hordex 键盘后开始下载。"
           }
         }
       }
@@ -5677,12 +5677,12 @@
         }
       }
     },
-    "Download %@ in Hex to dictate" : {
+    "Download %@ in Hordex to dictate" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Hex 中下载%@语音后即可听写"
+            "value" : "在 Hordex 中下载%@语音后即可听写"
           }
         }
       }
@@ -5697,22 +5697,22 @@
         }
       }
     },
-    "Finish setting up Hex to dictate" : {
+    "Finish setting up Hordex to dictate" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成 Hex 设置后即可听写"
+            "value" : "完成 Hordex 设置后即可听写"
           }
         }
       }
     },
-    "Opens Hex to dictate there" : {
+    "Opens Hordex to dictate there" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 Hex，在那里听写"
+            "value" : "打开 Hordex，在那里听写"
           }
         }
       }
@@ -6987,26 +6987,6 @@
         }
       }
     },
-    "Tap Send feedback at the bottom of Home to tell us what to fix or add, with a screenshot if it helps." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主页底部轻点“发送反馈”，告诉我们哪里要修、想加什么，需要时可附上截图。"
-          }
-        }
-      }
-    },
-    "The Send feedback form." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“发送反馈”表单。"
-          }
-        }
-      }
-    },
     "Activity" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7557,22 +7537,22 @@
         }
       }
     },
-    "Allow Full Access in Settings › Hex to save copies automatically." : {
+    "Allow Full Access in Settings › Hordex to save copies automatically." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“设置 › Hex”中允许完全访问以自动保存复制内容。"
+            "value" : "在“设置 › Hordex”中允许完全访问以自动保存复制内容。"
           }
         }
       }
     },
-    "Allow paste in Settings › Hex to save copies automatically, including Universal Clipboard." : {
+    "Allow paste in Settings › Hordex to save copies automatically, including Universal Clipboard." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“设置 › Hex”中允许粘贴以自动保存复制内容（包括通用剪贴板）。"
+            "value" : "在“设置 › Hordex”中允许粘贴以自动保存复制内容（包括通用剪贴板）。"
           }
         }
       }
@@ -7747,12 +7727,12 @@
         }
       }
     },
-    "For automatic capture and Universal Clipboard, choose Settings › Apps › Hex › Paste from Other Apps › Allow." : {
+    "For automatic capture and Universal Clipboard, choose Settings › Apps › Hordex › Paste from Other Apps › Allow." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要启用自动保存和通用剪贴板，请前往“设置 › App › Hex › 从其他App粘贴 › 允许”。"
+            "value" : "要启用自动保存和通用剪贴板，请前往“设置 › App › Hordex › 从其他App粘贴 › 允许”。"
           }
         }
       }

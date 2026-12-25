@@ -3238,7 +3238,7 @@ final class DictationControllerTests: XCTestCase {
             XCTAssertEqual(error as? OnDeviceSpeechTranscriber.TranscriberError, .notAllowed)
             XCTAssertEqual(
                 UserFacingError.message(for: error, context: .model),
-                "Allow Speech Recognition for Hex in Settings. It runs on this iPhone."
+                "Allow Speech Recognition for Hordex in Settings. It runs on this iPhone."
             )
         }
         XCTAssertEqual(access.requests, 1)
@@ -3298,7 +3298,7 @@ final class DictationControllerTests: XCTestCase {
     func testBeforeIOS26ATranslationWithoutHexsWindowSaysSo() async {
         XCTAssertEqual(DictationTranslator.reason(for: TranslationEngine.NoSession()), .needsHexOpen)
         let failure = TranslationFailure(.needsHexOpen, source: Locale.Language(identifier: "zh"), target: Locale.Language(identifier: "en"))
-        XCTAssertEqual(failure.fix, "iOS 18 translates only with Hex open")
+        XCTAssertEqual(failure.fix, "iOS 18 translates only with Hordex open")
         XCTAssertLessThanOrEqual(failure.fix.count, 40, "fits the keyboard's second line")
 
         let settings = DictationTranslationSettings(defaults: defaults)
@@ -4247,7 +4247,7 @@ final class SpeechModelInstallTests: XCTestCase {
             // The second in a row hands its dictations to Hex.
             let shown = SpeechModelNeedsHex.keyboardError(for: error, language: "en-US", settings: settings)
             XCTAssertEqual(shown as? SpeechModelNeedsHex, SpeechModelNeedsHex(language: "en-US"), "\(error)")
-            XCTAssertEqual(UserFacingError.message(for: shown, context: .transcription), "Download English in Hex to dictate")
+            XCTAssertEqual(UserFacingError.message(for: shown, context: .transcription), "Download English in Hordex to dictate")
             XCTAssertTrue(settings.keyboardNeedsHex(), "a dictation tap says so with Open Hex, and Hex downloads it")
         }
         // Hebrew picked by hand on an English iPhone: the keyboard's install failing names
@@ -4257,7 +4257,7 @@ final class SpeechModelInstallTests: XCTestCase {
         let first = SpeechModelNeedsHex.keyboardError(for: hebrew, language: "he-IL", settings: settings)
         XCTAssertEqual(UserFacingError.message(for: first, context: .transcription), "Hex couldn't transcribe that. Try again.")
         let shown = SpeechModelNeedsHex.keyboardError(for: hebrew, language: "he-IL", settings: settings)
-        XCTAssertEqual(UserFacingError.message(for: shown, context: .transcription), "Download Hebrew in Hex to dictate")
+        XCTAssertEqual(UserFacingError.message(for: shown, context: .transcription), "Download Hebrew in Hordex to dictate")
         XCTAssertTrue(settings.keyboardNeedsHex())
     }
 

@@ -321,13 +321,9 @@ final class SettingsHierarchyTests: XCTestCase {
         }
     }
 
-    func testAppStoreReviewAndSiteLinksUseProductionURLs() {
+    func testSiteLinksUseProductionURLs() {
         XCTAssertEqual(HexLinks.site.absoluteString, "https://anoma.ly/hex")
         XCTAssertEqual(HexLinks.privacyPolicy.absoluteString, "https://anoma.ly/hex/privacy")
         XCTAssertEqual(HexLinks.support.absoluteString, "https://anoma.ly/hex/iphone")
-        XCTAssertEqual(
-            HexLinks.appStoreReview.absoluteString,
-            "itms-apps://itunes.apple.com/app/id6836837368?action=write-review"
-        )
     }
 }
