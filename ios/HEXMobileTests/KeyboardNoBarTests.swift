@@ -123,6 +123,8 @@ final class KeyboardNoBarTests: XCTestCase {
         let target = NoBarTarget()
         terminal(target)
         let engine = FullKeyboardEngine(suggestionExecution: .immediate, target: target)
+        // The bar takes a high tap only soon after the last key: a slow machine changes nothing.
+        engine.clock = { 100 }
         engine.width = shape.width
         engine.orientation = shape.orientation
         engine.posture = shape.posture
