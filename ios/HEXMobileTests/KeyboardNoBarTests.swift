@@ -64,6 +64,75 @@ final class KeyboardNoBarTests: XCTestCase {
         XCTAssertEqual(view.preferredHeight, tall)
     }
 
+    /// A bar gives row 1 the taps in its bottom rim while you type. Without one the view ends above
+    /// row 1 and iOS never delivers a tap over it, so the keyboard keeps that much room itself.
+    func testWithoutABarTheTopRowTakesTapsAsHighAsUnderOne() throws {
+        func reach(_ shape: Shape, showsBar: Bool) throws -> CGFloat {
+            let (engine, _) = keys(shape, showsBar: showsBar)
+            let a = try XCTUnwrap(engine.layout.key(.character("a"))).frame
+            engine.touchBegan(id: 1, at: CGPoint(x: a.midX, y: a.midY))
+            let t = try XCTUnwrap(engine.layout.key(.character("t"))).frame
+            var up: CGFloat = 0
+            while t.minY - up - 0.5 >= 0 {
+                let point = CGPoint(x: t.midX, y: t.minY - up - 0.5)
+                guard point.y >= engine.layout.touchAreaFrame.minY || engine.takesStripTouch(at: point),
+                      engine.key(at: point)?.kind == .character("t") else { break }
+                up += 0.5
+            }
+            return up
+        }
+        for shape in Shape.all {
+            let bar = try reach(shape, showsBar: true)
+            XCTAssertGreaterThanOrEqual(bar, 8, "\(shape)")
+            XCTAssertGreaterThanOrEqual(try reach(shape, showsBar: false), bar, "\(shape)")
+        }
+    }
+
+    /// Eli's typing in Horde's terminal on the closed Duo: top-row taps 36 pt above the middle of
+    /// their keys, which typed under the bar, typed nothing without it ("a d s hs b").
+    func testHighTopRowTapsTypeOnTheClosedDuo() throws {
+        let shape = try XCTUnwrap(Shape.all.first { $0.posture == .cover && $0.orientation == .portrait })
+        for showsBar in [true, false] {
+            let (engine, target) = keys(shape, showsBar: showsBar)
+            let phrase = "a word so i put his bow"
+            for (id, letter) in phrase.enumerated() {
+                let key = try XCTUnwrap(engine.layout.key(letter == " " ? .space : .character(String(letter))))
+                let point = CGPoint(x: key.frame.midX, y: key.frame.midY - (key.row == 0 ? 36 : 0))
+                // What iOS and the view let through to the keys.
+                guard point.y >= 0, point.y >= engine.layout.touchAreaFrame.minY || engine.takesStripTouch(at: point) else { continue }
+                engine.touchBegan(id: id, at: point)
+                engine.touchEnded(id: id, at: point)
+            }
+            XCTAssertEqual(target.text, phrase, "bar: \(showsBar)")
+        }
+    }
+
+    private struct Shape {
+        let width: CGFloat, orientation: KeyboardOrientation, posture: KeyboardPosture, inset: CGFloat
+        static let all = [
+            Shape(width: 402, orientation: .portrait, posture: .phone, inset: 0),
+            Shape(width: 874, orientation: .landscape, posture: .phone, inset: 0),
+            Shape(width: 452, orientation: .portrait, posture: .cover, inset: 7),
+            Shape(width: 528, orientation: .landscape, posture: .cover, inset: 75),
+            Shape(width: 655, orientation: .portrait, posture: .unfoldedTall, inset: 7),
+            Shape(width: 801, orientation: .portrait, posture: .unfoldedWide, inset: 75),
+        ]
+    }
+
+    private func keys(_ shape: Shape, showsBar: Bool) -> (FullKeyboardEngine, NoBarTarget) {
+        let target = NoBarTarget()
+        terminal(target)
+        let engine = FullKeyboardEngine(suggestionExecution: .immediate, target: target)
+        engine.width = shape.width
+        engine.orientation = shape.orientation
+        engine.posture = shape.posture
+        engine.windowInset = shape.inset
+        engine.joinsUnfoldedKeyboard = true
+        engine.configureForField()
+        engine.showsBar = showsBar
+        return (engine, target)
+    }
+
     /// Undo dictation and Paste are the bar's: a field with none offers neither.
     func testUndoDictationStaysWithTheBar() {
         for (configure, offered) in [({ _ in }, true), (terminal, false)] as [((NoBarTarget) -> Void, Bool)] {
