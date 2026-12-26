@@ -52,6 +52,59 @@ final class KeyboardDuoCoverTests: XCTestCase {
         }
     }
 
+    /// Folded and turned, every key as Apple's in Eli's screenshots of its capitals, 123 and #+=
+    /// pages (iOS 27.3, the 678 × 466 pt screen): x, width and top on the screen, with the Hex key
+    /// in the dictation key's place. iOS ends the keyboard's view 450 pt down.
+    func testTurnedCoverKeysAreApples() {
+        typealias Key = (kind: KeyKind, x: CGFloat, width: CGFloat, top: CGFloat)
+        let rowFour: [Key] = [
+            (.globe, 132.7, 45.5, 412.7), (.emoji, 185, 45.5, 412.7), (.space, 237.7, 229, 412.7),
+            (.hex, 473.7, 45.5, 412.7), (.returnKey, 526.3, 71.7, 412.7), (.delete, 536.7, 61.3, 370.7),
+        ]
+        let punctuation: [Key] = [
+            (.character("."), 158.7, 66.5, 370.7), (.character("?"), 305.7, 66.5, 370.7), (.character("'"), 452.7, 66.5, 370.7),
+        ]
+        let pages: [(KeyboardLayer, [Key])] = [
+            (.letters, [
+                (.character("q"), 80, 45.5, 286), (.character("p"), 552.7, 45.5, 286),
+                (.character("a"), 106.3, 45.5, 328.3), (.character("l"), 526.3, 45.5, 328.3),
+                (.shift, 80, 61.3, 370.7), (.character("z"), 158.7, 45.5, 370.7), (.character("m"), 473.7, 45.5, 370.7),
+                (.layerSwitch(.numbers), 80, 45.5, 412.7),
+            ]),
+            (.numbers, punctuation + [
+                (.character("1"), 80, 45.5, 286), (.character("0"), 552.7, 45.5, 286),
+                (.character("-"), 80, 45.5, 328.3), (.character("\""), 552.7, 45.5, 328.3),
+                (.layerSwitch(.symbols), 80, 61.3, 370.7), (.layerSwitch(.letters), 80, 45.5, 412.7),
+            ]),
+            (.symbols, punctuation + [
+                (.character("["), 80, 45.5, 286), (.character("="), 552.7, 45.5, 286),
+                (.character("_"), 80, 45.5, 328.3), (.character("•"), 552.7, 45.5, 328.3),
+                (.layerSwitch(.numbers), 80, 61.3, 370.7), (.layerSwitch(.letters), 80, 45.5, 412.7),
+            ]),
+        ]
+        for (width, windowInset) in [(528.0, 75.0), (678, 0)] {
+            for (layer, keys) in pages {
+                for showsBar in [true, false] {
+                    let layout = KeyboardLayout(
+                        width: width, orientation: .landscape, layer: layer, showsGlobe: true, showsEmoji: true,
+                        posture: .cover, windowInset: windowInset, showsBar: showsBar
+                    )
+                    let viewTop = 450 - layout.totalHeight
+                    for (kind, x, width, top) in keys + rowFour {
+                        guard let frame = layout.key(kind)?.frame else { XCTFail("\(layer) has no \(kind)"); continue }
+                        XCTAssertEqual(windowInset + frame.minX, x, accuracy: 0.4, "\(layer) \(kind)")
+                        XCTAssertEqual(frame.width, width, accuracy: 0.4, "\(layer) \(kind)")
+                        XCTAssertEqual(viewTop + frame.minY, top, accuracy: 0.4, "\(layer) \(kind)")
+                        XCTAssertEqual(frame.height, 33.3, accuracy: 0.1, "\(layer) \(kind)")
+                    }
+                }
+            }
+        }
+        // Apple's row 1 starts 13 pt below its keyboard's edge, 7 pt of which iOS draws.
+        let noBar = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75, showsBar: false)
+        XCTAssertEqual(noBar.key(.character("q"))!.frame.minY, 6, accuracy: 0.001)
+    }
+
     /// Folded, row 4 stands on the letters' columns: with a globe 123, globe and emoji under q, w
     /// and e, the Hex key under i and return from o; without one, 123 runs to z.
     func testCoverBottomRowStandsOnTheLettersColumns() {
@@ -70,17 +123,26 @@ final class KeyboardDuoCoverTests: XCTestCase {
         XCTAssertEqual(plain.key(.emoji)!.frame.minX, plain.key(.character("z"))!.frame.minX, accuracy: 0.001)
     }
 
-    /// Everywhere else row 4's leading keys stay one letter wide from the edge, as they were.
+    /// Without a globe the folded screen's 123 runs to z, either way up; everywhere else row 4's
+    /// leading keys stay one letter wide from the edge.
     func testOnlyTheFoldedCoverScreenWidensThePageKey() {
         for layout in [
-            KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75),
             KeyboardLayout(width: 874, orientation: .landscape, showsEmoji: true),
             KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7),
             KeyboardLayout(width: 402),
         ] {
             XCTAssertNil(layout.metrics.bottomRowLeadColumn, "\(layout.width) pt \(layout.posture)")
         }
-        let landscape = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75)
+        func turned(globe: Bool) -> KeyboardLayout {
+            KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: globe, showsEmoji: true, posture: .cover, windowInset: 75)
+        }
+        // Apple's without a globe (iOS 27.3 simulator): 123 80 pt in and 71.7 wide, then emoji on z.
+        let plain = turned(globe: false)
+        XCTAssertEqual(75 + plain.key(.layerSwitch(.numbers))!.frame.minX, 80, accuracy: 0.4)
+        XCTAssertEqual(plain.key(.layerSwitch(.numbers))!.frame.width, 71.7, accuracy: 0.4)
+        XCTAssertEqual(plain.key(.emoji)!.frame.minX, plain.key(.character("z"))!.frame.minX, accuracy: 0.001)
+
+        let landscape = turned(globe: true)
         let page = landscape.key(.layerSwitch(.numbers))!.frame
         let q = landscape.key(.character("q"))!.frame
         let globe = landscape.key(.globe)!.frame

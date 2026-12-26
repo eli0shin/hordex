@@ -63,7 +63,7 @@ dictation ends. An iPad records in its bar, as before.
 A field that gets no suggestions has no bar above the keys on an iPhone, as on Apple's keyboard,
 and the keyboard is shorter by it (`FullKeyboardView.wantsBar`, `KeyboardMetrics.withoutBar`):
 one with autocorrection off (Horde's terminal), a number pad, and a URL or email field. Row 1 then starts as far below the
-keyboard's edge as Apple's: 25 pt upright, 6 pt turned, 13 pt on the Duo. The bar stays where it
+keyboard's edge as Apple's: 25 pt upright, 6 pt turned, 13 pt on the Duo either way up. The bar stays where it
 has the way to Apple's keyboard (Code from Messages, Passwords), with Settings › Labs › Tools in the
 bar on, and on an iPad.
 
@@ -1214,8 +1214,10 @@ and 4 pt short, its keyboard 17 and 7 pt shorter with every row under Apple's. R
 land on Apple's lines counted up from the bottom. Every key's place is from screenshots of
 Apple's keyboard on a Duo (iOS 27.3, 3 px per point), to a third of a point: folded, q starts
 18.67 pt in and p ends 16 pt from the other side; upright 18 pt either side; turned 82.33 and
-85.33 pt. The simulator's Apple keyboard differs there: folded its rows are 3 pt higher and
-both margins 18.33 pt, and upright its rows are closer together, so check against the phone. Row 4 folded
+85.33 pt. Folded and turned, the keys are 80 pt in on both sides, 45.5 by 33.3 pt and 7 pt apart, in rows
+286, 328.3, 370.7 and 412.7 pt down the 466 pt screen, and row 4 is on the columns below. The simulator's Apple keyboard differs there: folded its rows are 3 pt higher and
+both margins 18.33 pt, and upright its rows are closer together, so check against the phone
+(folded and turned it is the phone's). Row 4 folded
 stands on the letters' columns: 123, globe and emoji on q, w and e (without a globe 123 runs to
 z), space, the Hex key, and return from a gap after m to the edge. Unfolded, its keys have
 widths of their own: 51 pt each and return 81 upright, 63.6 and 100.67 turned

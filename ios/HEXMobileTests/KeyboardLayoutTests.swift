@@ -179,10 +179,10 @@ final class KeyboardLayoutTests: XCTestCase {
             XCTAssertEqual(p.maxX, layout.width - layout.metrics.trailing, accuracy: 0.001, describe(layout))
             XCTAssertEqual(layout.totalHeight, KeyboardLayout.height(for: .portrait, posture: layout.posture), describe(layout))
         }
-        // Folded in landscape the Duo keeps the iPhone's landscape keys.
+        // Folded and turned (`KeyboardDuoCoverTests` has every key): 44 pt of bar, four 33.3 pt
+        // rows 8.9 pt apart, and 4 pt.
         let land = KeyboardLayout(width: 528, orientation: .landscape, posture: .cover, windowInset: 75)
-        XCTAssertEqual(land.metrics.keyHeight, KeyboardMetrics.landscape.keyHeight)
-        XCTAssertEqual(land.totalHeight, 198)
+        XCTAssertEqual(land.totalHeight, 207.9, accuracy: 0.001)
     }
 
 
