@@ -45,7 +45,7 @@ in-dictionary word, taps included and skipped gestures wrong), `all-words-accura
 word, out-of-dictionary ones included), `taps`/`taps-right` (recordings that are taps),
 `not-swipes`, `skipped` and `clamped`; taps report `accuracy` (in-dictionary words),
 `all-words-accuracy` (every word), `read-as-swipes` (recorded taps the plane promoted to
-swipes; always 0 in Hordex, which has no swipe typing) and `clamped`.
+swipes) and `clamped`.
 
 ## FUTO swipe
 

@@ -633,7 +633,7 @@ final class FullKeyboardView: UIView {
     /// Fixtures pin where the Hex key sits; otherwise Settings › Keyboard › Hex key.
     var hexPlacementOverride: HexKeyPlacement? { didSet { syncHexPlacement() } }
 
-    /// Tests turn Hex's Swipe typing on; nothing else does (`FullKeyboardSettings.swipeTyping`).
+    /// Fixtures and tests turn Swipe typing on or off; otherwise its switch in Settings › Keyboard.
     var swipeOverride: Bool? { didSet { syncSwipeTyping() } }
     /// The field or its contents changed outside these keys.
     func textDidChange() {
