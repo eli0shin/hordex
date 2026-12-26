@@ -113,6 +113,23 @@ final class KeyboardKeyPlaneView: UIView {
             || (engine.startsTwoThumbSelection && engine.layout.stripFrame.contains(point))
     }
 
+    /// iOS 27 keeps a tap recognizer of its own on the keyboard's window, and it wins taps near the
+    /// top of this view: the key goes down, then iOS cancels its touch at the lift and nothing types
+    /// (Record typing logs on an iPhone). It wins even with `cancelsTouchesInView` off or told to
+    /// wait for another recognizer to fail, but a recognizer that is disabled while a touch is hit-tested
+    /// never gets that touch. So a touch the keys take turns the window's taps off until the main queue's
+    /// next turn, after UIKit has handed the touch out and in time for the next one. Its pans and edge
+    /// swipes stay on, and a tap that was already off isn't turned on.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard hit === self else { return hit }
+        let taps = (window?.gestureRecognizers ?? []).filter { $0 is UITapGestureRecognizer && $0.isEnabled }
+        guard !taps.isEmpty else { return hit }
+        taps.forEach { $0.isEnabled = false }
+        DispatchQueue.main.async { taps.forEach { $0.isEnabled = true } }
+        return hit
+    }
+
     // MARK: - Drawing
 
     override func draw(_ rect: CGRect) {

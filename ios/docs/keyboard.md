@@ -1635,6 +1635,13 @@ gestures: Record typing logs showed them reaching the keys about 80 ms later
 than others on an iPhone (whether this removes it is unverified on hardware;
 the simulator never delayed them).
 
+iOS 27 puts a tap recognizer of its own on the keyboard's window. In fields without a bar it took 91
+of the 95 touches that began in the top 16 pt of the view (Record typing logs on an iPhone Duo, iOS
+27.3.1): the key went down, and iOS cancelled the touch as the finger lifted. A touch the keys take
+no longer reaches a tap recognizer on the window (`KeyboardKeyPlaneView`); iOS's swipes, and touches
+on the bar, are as before. The simulator has no such recognizer, so only a phone's log can show this
+works: `cancelled` touches with `y` up to 16 should be gone.
+
 ## Spaces (full keyboard)
 
 A suggestion (a word, what you typed, or an emoji)

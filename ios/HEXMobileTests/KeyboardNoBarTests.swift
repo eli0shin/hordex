@@ -107,6 +107,36 @@ final class KeyboardNoBarTests: XCTestCase {
         }
     }
 
+    /// iOS's own tap recognizer on the keyboard's window never gets a touch the keys take, and is back
+    /// for the next one; its swipes, and touches on the bar, keep theirs.
+    func testIOSsTapsDoNotTakeTheKeysTouches() throws {
+        for (configure, top) in [(terminal, true), ({ _ in }, false)] as [((NoBarTarget) -> Void, Bool)] {
+            let (view, _, _) = keyboard(configure)
+            let window = UIWindow(frame: view.bounds)
+            window.addSubview(view)
+            window.isHidden = false
+            layout(view)
+            let tap = UITapGestureRecognizer(), off = UITapGestureRecognizer(), pan = UIPanGestureRecognizer()
+            off.isEnabled = false
+            [tap, off, pan].forEach(window.addGestureRecognizer)
+
+            let w = try XCTUnwrap(view.engine.layout.key(.character("w"))).frame
+            for y in [w.midY, top ? 1 : w.minY] {
+                XCTAssertTrue(window.hitTest(CGPoint(x: w.midX, y: y), with: nil) === view.plane)
+                XCTAssertFalse(tap.isEnabled, "the key's touch is not the tap's")
+                XCTAssertTrue(pan.isEnabled)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                XCTAssertTrue(tap.isEnabled)
+                XCTAssertFalse(off.isEnabled, "one that was off stays off")
+            }
+            if !top {
+                XCTAssertFalse(window.hitTest(CGPoint(x: w.midX, y: 4), with: nil) === view.plane)
+                XCTAssertTrue(tap.isEnabled, "the bar's")
+            }
+            window.isHidden = true
+        }
+    }
+
     private struct Shape {
         let width: CGFloat, orientation: KeyboardOrientation, posture: KeyboardPosture, inset: CGFloat
         static let all = [
