@@ -56,9 +56,11 @@ struct FullKeyboardPalette: Equatable {
         return colors.hasDarkLabels ? Self.rgb(0x525763) : UIColor(white: 1, alpha: 0.7)
     }
 
-    /// Unified iOS 26 Liquid Glass keycap fill across letters and modifiers:
-    /// `white @ 0.16` composites to `(61,61,63)` on dark `(23,24,26)` and `(94,94,96)` on dark-field `(64,64,66)`.
-    var keyFill: UIColor { colors?.keyFill ?? (isDark ? UIColor(white: 1, alpha: 0.16) : .white) }
+    /// Unified iOS 26 Liquid Glass keycap fill across letters and modifiers.
+    /// Apple's dark keys are 70 on an iPhone's 34 panel and 68 on 32 (iOS 27.3), 0.163 of white
+    /// over it; an iPad's stay 0.16.
+    @MainActor var keyFill: UIColor { colors?.keyFill ?? (isDark ? UIColor(white: 1, alpha: Self.darkKeyAlpha) : .white) }
+    @MainActor private static let darkKeyAlpha: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 0.16 : 0.163
     var keyPressedFill: UIColor { colors?.keyPressedFill ?? systemPressedFill }
     /// Automatic's pressed key, for what's pressed on the glass rather than on a key: a menu
     /// row, the Hex mark in the strip.
@@ -72,7 +74,14 @@ struct FullKeyboardPalette: Equatable {
     /// A held shift, delete, globe, emoji or return key: Apple's darker grey (197, 197, 201;
     /// 131 on dark keys).
     var functionHeldFill: UIColor { colors?.functionHeldFill ?? (isDark ? UIColor(white: 1, alpha: 0.44) : Self.rgb(0xC5C5C9)) }
-    /// A held space bar: only a shade darker (242, 242, 247; 56 on dark keys).
+    /// The language's code in an iPhone's space bar: Apple's 126 on its 70 keys, 204 on
+    /// white ones. A theme's keys take its own muted colour, which stays legible on them.
+    var spaceCodeText: UIColor {
+        guard colors == nil else { return keyTextMuted }
+        return keysAreDark ? UIColor(white: 1, alpha: 0.3) : UIColor(white: 0, alpha: 0.2)
+    }
+    /// A held space bar on an iPad: only a shade darker (242, 242, 247; 56 on dark keys). An
+    /// iPhone's shades as its other function keys do.
     var spaceHeldFill: UIColor { colors?.spaceHeldFill ?? (isDark ? UIColor(white: 1, alpha: 0.1) : Self.rgb(0xF2F2F7)) }
     /// Secondary fill for non-key chips and the recording panel's cancel pill.
     var functionFill: UIColor { isDark ? UIColor(white: 1, alpha: 0.09) : UIColor(white: 0, alpha: 0.065) }
@@ -141,7 +150,16 @@ enum HexMarkPath {
         CGPoint(x: 32, y: 41), CGPoint(x: 24.5, y: 36.75), CGPoint(x: 24.5, y: 28.25),
     ]
 
-    static func draw(in context: CGContext, rect: CGRect, color: UIColor, coreColor: UIColor?) {
+    /// How heavy a regular SF Symbol's lines are, as a share of its point size: 1.5 pt at 20, and
+    /// 2.2 with Bold Text on.
+    static func symbolLineWidth(bold: Bool) -> CGFloat { bold ? 0.108 : 0.075 }
+
+    /// The size to `draw` at for a mark `height` tall, its lines included.
+    static func size(height: CGFloat, lineWidth: CGFloat) -> CGFloat {
+        (height - lineWidth) * 64 / 56
+    }
+
+    static func draw(in context: CGContext, rect: CGRect, color: UIColor, coreColor: UIColor?, lineWidth: CGFloat? = nil) {
         let side = min(rect.width, rect.height)
         let s = side / 64
         let origin = CGPoint(x: rect.midX - side / 2, y: rect.midY - side / 2)
@@ -154,7 +172,7 @@ enum HexMarkPath {
         }
 
         context.saveGState()
-        context.setLineWidth(max(1.15, 4.5 * s))
+        context.setLineWidth(lineWidth ?? max(1.15, 4.5 * s))
         context.setLineCap(.round)
         context.setLineJoin(.round)
         context.setStrokeColor(color.cgColor)

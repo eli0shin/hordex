@@ -694,12 +694,13 @@ final class FullKeyboardEngine {
             for: base, uppercase: isUppercase, language: layout.language, letters: layout.letters,
             periodPunctuation: punctuationOnPeriod
         ), options.count > 1 else { return false }
+        let menuShape = layout.metrics.pad == nil ? AccentMenu.Shape.phone(layout.posture) : .pad
         if let cell = layout.metrics.accentCellWidth {
             // Docked on an iPad: Apple's iPad menu, two rows, in place of the iPhone's arrangement.
             let arrangement = AccentMenu.padArrangement(options, opensLeft: touch.key.frame.midX > layout.width * 0.52)
             activeAccentMenu = AccentMenu.build(
                 for: touch.key.frame, arrangement: arrangement, in: layout.width, horizontalInset: layout.horizontalInset,
-                cellWidth: cell, cellHeight: AccentMenu.padCellHeight
+                cellWidth: cell, shape: AccentMenu.dockedPadShape
             )
         } else if let arrangement = AccentCatalog.arrangement(
             for: base, uppercase: isUppercase, language: layout.language, letters: layout.letters,
@@ -709,14 +710,16 @@ final class FullKeyboardEngine {
                 for: touch.key.frame,
                 arrangement: arrangement,
                 in: layout.width,
-                horizontalInset: layout.horizontalInset
+                horizontalInset: layout.horizontalInset,
+                shape: menuShape
             )
         } else {
             activeAccentMenu = AccentMenu.build(
                 for: touch.key.frame,
                 rawOptions: options,
                 in: layout.width,
-                horizontalInset: layout.horizontalInset
+                horizontalInset: layout.horizontalInset,
+                shape: menuShape
             )
         }
         activeAccentTouchID = id

@@ -207,20 +207,36 @@ nonisolated struct AccentArrangement: Equatable, Sendable {
 
 /// The long-press accent callout's geometry, as Apple's measures beside Hex's (iOS 27.2
 /// simulators): a pill of cells 4 pt wider than the held key (36.3 pt on a 390 pt iPhone's
-/// letters, 37.5 on 402, 51.7 on the 390's wide . , ? ! ' keys), 47 pt tall, 10.5 pt in from its sides and 10.35 pt from its top and
-/// bottom, 3 pt above the key; the key's own option sits over the key, the pill pushed in to
+/// letters, 37.5 on 402, 51.7 on the 390's wide . , ? ! ' keys), in from the pill's edges by its
+/// `Shape`'s padding, 3 pt above the key; the key's own option sits over the key, the pill pushed in to
 /// stay 6.67 pt from the sides, cells narrowed if it can't fit. Row 1's has no room above it in
 /// a third-party keyboard (Apple's rises into the app): it starts at the keyboard's top instead.
 nonisolated struct AccentMenu: Equatable, Sendable {
-    static let cellHeight: CGFloat = 47
-    static let padding: CGFloat = 10.5
-    static let verticalPadding: CGFloat = 10.35
+    /// The pill's and its cells' measures, which differ between an iPhone and an iPad.
+    struct Shape: Equatable, Sendable {
+        var cellHeight: CGFloat
+        let padding: CGFloat
+        let verticalPadding: CGFloat
+        let cornerRadius: CGFloat
+        /// How far in from its cell's sides the selected option's grey starts.
+        let highlightInset: CGFloat
+        let highlightRadius: CGFloat
+
+        static let pad = Shape(cellHeight: 47, padding: 10.5, verticalPadding: 10.35, cornerRadius: 20.8, highlightInset: 1.15, highlightRadius: 6.3)
+
+        /// An iPhone's (iOS 27.3, 18 Pro and Duo folded): the grey fills its cell, 10 pt in from
+        /// the pill all round, with corners concentric with the pill's.
+        static func phone(_ posture: KeyboardPosture) -> Shape {
+            Shape(
+                cellHeight: posture == .phone ? 47.67 : 50.67, padding: 10, verticalPadding: 10,
+                cornerRadius: 20, highlightInset: 0, highlightRadius: 10
+            )
+        }
+    }
+
     static let verticalGap: CGFloat = 3
     static let cellGrowth: CGFloat = 4
     static let sideInset: CGFloat = 6.67
-    static let cornerRadius: CGFloat = 20.8
-    static let highlightInset: CGFloat = 1.15
-    static let highlightRadius: CGFloat = 6.3
     /// The skin-tone picker's geometry (`buildFixed`).
     static let fixedCellHeight: CGFloat = 44
     static let fixedPadding: CGFloat = 4
@@ -232,6 +248,7 @@ nonisolated struct AccentMenu: Equatable, Sendable {
     let options: [String]
     let cellFrames: [CGRect]
     var selectedIndex: Int
+    var shape = Shape.pad
     /// Laid out by `buildFixed`, and drawn the skin-tone picker's way.
     var fixedCells = false
 
@@ -244,7 +261,8 @@ nonisolated struct AccentMenu: Equatable, Sendable {
         rawOptions: [String],
         in layoutWidth: CGFloat,
         horizontalInset: CGFloat = 0,
-        cellWidth: CGFloat? = nil
+        cellWidth: CGFloat? = nil,
+        shape: Shape = .pad
     ) -> AccentMenu {
         if let cellWidth {
             return buildFixed(for: keyFrame, rawOptions: rawOptions, in: layoutWidth, horizontalInset: horizontalInset, cellWidth: cellWidth)
@@ -255,19 +273,21 @@ nonisolated struct AccentMenu: Equatable, Sendable {
             for: keyFrame,
             arrangement: AccentArrangement(rows: [ordered], baseRow: 0, baseColumn: opensLeft ? ordered.count - 1 : 0),
             in: layoutWidth,
-            horizontalInset: horizontalInset
+            horizontalInset: horizontalInset,
+            shape: shape
         )
     }
 
-    /// `cellWidth` and `cellHeight` replace the held key's width and 47 pt (an iPad's, docked).
+    /// `cellWidth` replaces the held key's width (an iPad's, docked).
     static func build(
         for keyFrame: CGRect,
         arrangement: AccentArrangement,
         in layoutWidth: CGFloat,
         horizontalInset: CGFloat = 0,
         cellWidth: CGFloat? = nil,
-        cellHeight: CGFloat = AccentMenu.cellHeight
+        shape: Shape = .pad
     ) -> AccentMenu {
+        let padding = shape.padding, verticalPadding = shape.verticalPadding, cellHeight = shape.cellHeight
         let minX = horizontalInset + min(sideInset, max(1, keyFrame.minX - horizontalInset))
         let maxX = max(minX + 60, layoutWidth - horizontalInset - min(sideInset, max(1, layoutWidth - horizontalInset - keyFrame.maxX)))
         let columns = CGFloat(max(1, arrangement.rows.map(\.count).max() ?? 1))
@@ -298,14 +318,18 @@ nonisolated struct AccentMenu: Equatable, Sendable {
                 ))
             }
         }
-        return AccentMenu(keyFrame: keyFrame, bubbleFrame: bubbleFrame, options: options, cellFrames: cells, selectedIndex: selected)
+        return AccentMenu(keyFrame: keyFrame, bubbleFrame: bubbleFrame, options: options, cellFrames: cells, selectedIndex: selected, shape: shape)
     }
 
     /// Apple's docked iPad keyboard shows a held key's accents in cells about half a key wide
     /// (30 to 46.5 pt, `KeyboardMetrics.accentCellWidth`), 53 pt tall, and in two rows once there
     /// are more than five (e's nine: four over five, iPadOS 27.2). Here the row with the key's own
     /// option, nearest the key, is the bottom one and takes the larger half.
-    static let padCellHeight: CGFloat = 53
+    static let dockedPadShape: Shape = {
+        var shape = Shape.pad
+        shape.cellHeight = 53
+        return shape
+    }()
 
     static func padArrangement(_ options: [String], opensLeft: Bool) -> AccentArrangement {
         let ordered = opensLeft ? Array(options.reversed()) : options
@@ -416,12 +440,12 @@ final class AccentCalloutView: UIView {
     }
 
     /// Apple's options are 21.5 pt, selected or not.
-    static let font = UIFont.systemFont(ofSize: 21.5, weight: .regular)
+    private static let optionStyle = KeyboardKeyPlaneView.LabelStyle(size: 21.5, yOffset: 0)
 
     override func draw(_ rect: CGRect) {
         guard let menu, let context = UIGraphicsGetCurrentContext() else { return }
         if menu.fixedCells { return drawFixed(menu, in: context) }
-        let pill = UIBezierPath(roundedRect: menu.bubbleFrame, cornerRadius: AccentMenu.cornerRadius)
+        let pill = UIBezierPath(roundedRect: menu.bubbleFrame, cornerRadius: menu.shape.cornerRadius)
 
         context.saveGState()
         context.setShadow(offset: CGSize(width: 0, height: 1), blur: 6, color: palette.bubbleShadow.cgColor)
@@ -452,8 +476,8 @@ final class AccentCalloutView: UIView {
             let cell = menu.cellFrames[idx]
             if idx == menu.selectedIndex {
                 let highlight = UIBezierPath(
-                    roundedRect: cell.insetBy(dx: AccentMenu.highlightInset, dy: 0),
-                    cornerRadius: AccentMenu.highlightRadius
+                    roundedRect: cell.insetBy(dx: menu.shape.highlightInset, dy: 0),
+                    cornerRadius: menu.shape.highlightRadius
                 )
                 context.saveGState()
                 context.addPath(highlight.cgPath)
@@ -461,7 +485,7 @@ final class AccentCalloutView: UIView {
                 context.fillPath()
                 context.restoreGState()
             }
-            let attributes: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: palette.keyText]
+            let attributes: [NSAttributedString.Key: Any] = [.font: Self.optionStyle.font, .foregroundColor: palette.keyText]
             let size = (option as NSString).size(withAttributes: attributes)
             (option as NSString).draw(
                 at: CGPoint(x: cell.midX - size.width / 2, y: cell.midY - size.height / 2),

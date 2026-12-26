@@ -1,4 +1,5 @@
-import CoreGraphics
+import CoreText
+import UIKit
 import XCTest
 @testable import HEX
 
@@ -150,31 +151,87 @@ final class KeyboardDuoCoverTests: XCTestCase {
         XCTAssertEqual(globe.minX, q.maxX + landscape.metrics.gap, accuracy: 0.001)
     }
 
-    /// Folded, Apple's key labels are 0.875 of its upright iPhone's: its 123's label is 70 px
-    /// wide there against Hex's 80 at 2.95 px per point (iOS 27.2). So the cover draws every
-    /// label smaller, and every other layout keeps the iPhone's sizes.
+    /// Apple sizes its labels, icons and corners for each of the Duo's screens and for a turned
+    /// iPhone, and an iPad keeps its own.
     @MainActor
-    func testOnlyTheFoldedCoverScreenDrawsSmallerLabels() {
+    func testEachIPhoneScreenHasItsOwnKeyLook() {
         let cover = KeyboardLayout(width: 466, showsGlobe: true, posture: .cover)
-        XCTAssertEqual(cover.keyLabelScale, 0.875, accuracy: 0.0001)
-        let styles: [KeyboardKeyPlaneView.LabelStyle] = [
-            .lowercase, .capital, .symbol, .pageKey, .symbolsPageKey,
-        ]
-        for style in styles {
-            XCTAssertLessThan(style.scaled(by: cover.keyLabelScale).size, style.size)
-        }
-        XCTAssertEqual(styles[0].scaled(by: cover.keyLabelScale).size, 24.5 * 0.875, accuracy: 0.0001)
+        let open = KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7)
+        let phone = KeyboardLayout(width: 402)
+        XCTAssertEqual(KeyboardKeyLook.of(phone), .phone)
+        XCTAssertEqual(KeyboardKeyLook.of(KeyboardLayout(width: 874, orientation: .landscape)), .turned)
+        XCTAssertEqual(KeyboardKeyLook.of(cover), .duoClosed)
+        let coverTurned = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75)
+        XCTAssertEqual(KeyboardKeyLook.of(coverTurned), .duoClosedTurned)
+        XCTAssertEqual(coverTurned.metrics.cornerRadius, KeyboardMetrics.duoClosedCornerRadius)
+        XCTAssertEqual(KeyboardKeyLook.of(open), .duoOpen)
+        let joined = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
+        XCTAssertEqual(KeyboardKeyLook.of(joined), .duoOpenTurned)
+        let split = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75)
+        XCTAssertTrue(split.isSplit)
+        XCTAssertEqual(KeyboardKeyLook.of(split), .phone, "a half's keys are an iPhone's in size")
 
-        for layout in [
-            KeyboardLayout(width: 402),
-            KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7),
-            KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75),
-            KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75),
-        ] {
-            XCTAssertEqual(layout.keyLabelScale, 1, "\(layout.width) pt \(layout.posture) \(layout.orientation)")
-            for style in styles {
-                XCTAssertEqual(style.scaled(by: layout.keyLabelScale).size, style.size)
-            }
+        XCTAssertEqual(phone.metrics.cornerRadius, KeyboardMetrics.keyCornerRadius)
+        XCTAssertEqual(cover.metrics.cornerRadius, KeyboardMetrics.duoClosedCornerRadius)
+        XCTAssertEqual(open.metrics.cornerRadius, KeyboardMetrics.duoOpenCornerRadius)
+    }
+
+    /// The Hex mark is one of the row's icons: its lines are a regular SF Symbol's, and with them
+    /// it is as tall as the icon's size.
+    @MainActor
+    func testTheHexMarkIsAsTallAndHeavyAsTheIcons() {
+        for (bold, width) in [(false, 1.5), (true, 2.16)] as [(Bool, CGFloat)] {
+            let line = HexMarkPath.symbolLineWidth(bold: bold) * 20
+            XCTAssertEqual(line, width, accuracy: 0.001)
+            XCTAssertEqual(HexMarkPath.size(height: 20, lineWidth: line) * 56 / 64 + line, 20, accuracy: 0.001)
         }
+    }
+
+    /// Bold Text makes every label on an iPhone's keys heavier, lowercase less than the rest, as
+    /// Apple's keyboard does, and nothing else about its font changes.
+    @MainActor
+    func testBoldTextMakesTheKeyLabelsHeavier() {
+        func axes(_ font: UIFont) -> [Int: Double] { CTFontCopyVariation(font) as? [Int: Double] ?? [:] }
+        let weight = 0x7767_6874
+        for (axis, gain) in [
+            (.lowercase, 100), (.popup, 105), (.capital, 215), (.symbol, 215), (.numbersKey, 215), (.spaceCode, 215),
+        ] as [(KeyboardKeyPlaneView.LabelStyle.Axes, Double)] {
+            var regular = axes(axis.font(size: 20, bold: false)), bold = axes(axis.font(size: 20, bold: true))
+            XCTAssertEqual(bold[weight, default: 0] - regular[weight, default: 0], gain, accuracy: 1)
+            regular[weight] = nil
+            bold[weight] = nil
+            XCTAssertEqual(regular, bold)
+        }
+    }
+
+    /// A held letter's menu on an iPhone, as Apple's measures (iOS 27.3): the selected option's
+    /// grey fills its cell, 10 pt in from the pill all round, taller on the Duo. An iPad keeps its own.
+    @MainActor
+    func testTheAccentMenuIsShapedAsApples() throws {
+        func menu(_ layout: KeyboardLayout) throws -> AccentMenu {
+            let target = FixtureTextTarget()
+            let engine = FullKeyboardEngine(suggestionExecution: .immediate, target: target)
+            engine.performBatchUpdates {
+                engine.posture = layout.posture
+                engine.width = layout.width
+            }
+            let key = try XCTUnwrap(engine.layout.key(.character("g")))
+            engine.touchBegan(id: 1, at: CGPoint(x: key.frame.midX, y: key.frame.midY))
+            XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 1))
+            return try XCTUnwrap(engine.activeAccentMenu)
+        }
+        for (layout, height) in [
+            (KeyboardLayout(width: 402), 47.67), (KeyboardLayout(width: 466, posture: .cover), 50.67),
+        ] as [(KeyboardLayout, CGFloat)] {
+            let menu = try menu(layout)
+            let cell = menu.cellFrames[menu.selectedIndex]
+            XCTAssertEqual(cell.height, height, accuracy: 0.01)
+            XCTAssertEqual(cell.width, menu.keyFrame.width + 4, accuracy: 0.01)
+            XCTAssertEqual(menu.bubbleFrame.height, height + 20, accuracy: 0.01)
+            XCTAssertEqual(menu.cellFrames[0].minX - menu.bubbleFrame.minX, 10, accuracy: 0.01)
+            XCTAssertEqual(menu.shape.highlightInset, 0)
+            XCTAssertEqual(menu.shape.cornerRadius - menu.shape.padding, menu.shape.highlightRadius)
+        }
+        XCTAssertEqual(AccentMenu.Shape.pad.cellHeight, 47)
     }
 }
