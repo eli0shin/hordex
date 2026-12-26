@@ -424,6 +424,14 @@ final class KeyboardViewModel: ObservableObject {
         return "\(languageLabel) → \(DictationLanguageSwitch.nativeName(for: target))"
     }
 
+    /// The summary in codes, for an iPhone's space bar: "EN", "ES → EN".
+    var languageCodeSummary: String? {
+        guard let effectiveLanguage else { return nil }
+        let code = TranslationPasteChoice.badge(target: effectiveLanguage)
+        guard let target = pasteChoice?.target else { return code }
+        return "\(code) → \(TranslationPasteChoice.badge(target: target))"
+    }
+
     var dotScopePhase: DotScopePhase {
         switch stagePhase {
         case .idle:

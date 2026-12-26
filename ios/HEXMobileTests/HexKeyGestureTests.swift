@@ -146,10 +146,12 @@ final class TranslationPasteSwitchTests: XCTestCase {
         model.languageChoices = ["es-ES", "en-US"]
         XCTAssertNil(model.pasteChoice)
         XCTAssertEqual(model.languageSummary, "Español")
+        XCTAssertEqual(model.languageCodeSummary, "ES")
 
         model.translationTarget = "en"
         XCTAssertEqual(model.pasteChoice?.translatedTitle, "Paste in English")
         XCTAssertEqual(model.languageSummary, "Español → English")
+        XCTAssertEqual(model.languageCodeSummary, "ES → EN")
         model.hasFullAccess = false
         XCTAssertNil(model.pasteChoice, "no Full Access, no translation")
     }

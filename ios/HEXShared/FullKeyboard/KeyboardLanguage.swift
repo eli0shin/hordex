@@ -1062,6 +1062,13 @@ nonisolated struct KeyboardLanguageList: Equatable, Sendable {
         return twins > 1 ? current.displayName : current.shortName
     }
 
+    /// The same as the code an iPhone's space bar shows: "FR", or "FR-CA" beside another French.
+    var spaceCode: String? {
+        guard switches else { return nil }
+        let twins = languages.filter { $0.baseLanguage == current.baseLanguage }.count
+        return (twins > 1 ? current.rawValue : current.baseLanguage).uppercased()
+    }
+
     /// Bilingual autocorrect's second language while `current` types: the first other chosen
     /// language with Latin letters, another dictionary than `current`'s (French and
     /// Canadian French are one), and, like `current`, a dictionary on this iPhone

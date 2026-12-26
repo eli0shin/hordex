@@ -98,7 +98,7 @@ final class KeyboardThemeTests: XCTestCase {
         assertSameColor(dark.backdrop, color(0x17181A))
         assertSameColor(dark.textBase, .white)
         assertSameColor(dark.textMuted, UIColor(white: 1, alpha: 0.56))
-        assertSameColor(dark.keyFill, UIColor(white: 1, alpha: 0.16))
+        assertSameColor(dark.keyFill, UIColor(white: 1, alpha: 0.163), "an iPhone's; an iPad's is 0.16")
         assertSameColor(dark.keyPressedFill, UIColor(white: 1, alpha: 0.28))
         assertSameColor(dark.keyHeldFill, UIColor(white: 1, alpha: 0.32))
         assertSameColor(dark.functionHeldFill, UIColor(white: 1, alpha: 0.44))
@@ -172,6 +172,8 @@ final class KeyboardThemeTests: XCTestCase {
                 let key = over(palette.keyFill, glass)
                 let muted = contrast(over(palette.keyTextMuted, key), key)
                 XCTAssertGreaterThanOrEqual(muted, 4.5, "\(label) space bar's language: \(muted):1")
+                let code = contrast(over(palette.spaceCodeText, key), key)
+                XCTAssertGreaterThanOrEqual(code, 4.5, "\(label) space bar's language code: \(code):1")
             }
         }
         // A tinted theme's own return key keeps its white label at 4.5:1; Black and White keep

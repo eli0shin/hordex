@@ -17,6 +17,9 @@ final class HexKeyControl: UIControl {
     /// in the corner, so a dictation never comes out in another language by surprise.
     var translatingTo: String? { didSet { if translatingTo != oldValue { setNeedsDisplay(); updateAccessibility() } } }
     var cornerRadius: CGFloat = FullKeyboardPalette.cornerRadius { didSet { if cornerRadius != oldValue { setNeedsDisplay() } } }
+    /// On an iPhone's keycap, how tall the icons beside it are and how far from the key's middle
+    /// they stand (`KeyboardKeyLook`): the mark is one of them. nil elsewhere.
+    var icon: (size: CGFloat, drop: CGFloat)? { didSet { if icon?.size != oldValue?.size || icon?.drop != oldValue?.drop { setNeedsDisplay() } } }
     /// The drawn keycap inside the control's (larger) touch target.
     var keycapFrame: CGRect = .zero { didSet { if keycapFrame != oldValue { setNeedsDisplay() } } }
     /// In the strip, the suggestions' line in this view's coordinates
@@ -82,8 +85,8 @@ final class HexKeyControl: UIControl {
         return true
     }
 
-    /// Drawn mark size: 30 pt in Apple's 34 pt strip capsule, 25–26 pt on docked iPad keycaps,
-    /// and 22 pt on 42–45 pt phone keycaps.
+    /// Drawn mark size: 30 pt in Apple's 34 pt strip capsule, 25–26 pt on docked iPad keycaps.
+    /// On an iPhone's keycap it is as tall as the icons beside it (`HexMarkPath.size(height:lineWidth:)`).
     nonisolated static func markSize(inStrip: Bool, room: CGFloat) -> CGFloat {
         if inStrip {
             return min(30, min(room, max(room * 0.85, room - 4)))
@@ -175,14 +178,16 @@ final class HexKeyControl: UIControl {
             let chip = CGRect(x: cap.minX, y: markMidY - room / 2, width: cap.width, height: room)
             UIBezierPath(roundedRect: chip, cornerRadius: room / 2).fill()
         }
-        let markSize = Self.markSize(inStrip: inStrip, room: room)
-        let markRect = CGRect(x: cap.midX - markSize / 2, y: markMidY - markSize / 2, width: markSize, height: markSize)
-        if isWarm {
-            HexMarkPath.draw(in: context, rect: markRect, color: ink, coreColor: palette.warmCore)
+        let icon = inStrip ? nil : icon
+        let lineWidth = icon.map { HexMarkPath.symbolLineWidth * $0.size }
+        let markSize = if let icon, let lineWidth {
+            HexMarkPath.size(height: icon.size, lineWidth: lineWidth)
         } else {
-            // A tap dictates inside the keyboard now, so no ↗ "opens Hex" badge.
-            HexMarkPath.draw(in: context, rect: markRect, color: ink, coreColor: nil)
+            Self.markSize(inStrip: inStrip, room: room)
         }
+        let markRect = CGRect(x: cap.midX - markSize / 2, y: markMidY + (icon?.drop ?? 0) - markSize / 2, width: markSize, height: markSize)
+        // A tap dictates inside the keyboard now, so no ↗ "opens Hex" badge.
+        HexMarkPath.draw(in: context, rect: markRect, color: ink, coreColor: isWarm ? palette.warmCore : nil, lineWidth: lineWidth)
         if let translatingTo {
             drawTranslationBadge(TranslationPasteChoice.badge(target: translatingTo), keycap: cap, mark: markRect)
         }

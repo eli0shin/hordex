@@ -808,7 +808,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(HexKeyControl.markSize(inStrip: true, room: 34), 30, accuracy: 0.001)
         XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 55.5), 25, accuracy: 0.001, "docked iPad mini / 11-inch")
         XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 61.17), 26, accuracy: 0.001, "docked iPad 13-inch")
-        XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 42), 22, accuracy: 0.001, "phone keycap")
+        XCTAssertEqual(HexKeyControl.markSize(inStrip: false, room: 42), 22, accuracy: 0.001, "floating iPad")
     }
 
     /// An iPhone's suggestions are thirds of the whole bar, as Apple's are.
@@ -2719,6 +2719,12 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(list.spaceLabel, "Русский")
         XCTAssertEqual(KeyboardLanguageList.resolve(chosen: [.english, .french], stored: .german, automatic: .german).current, .english)
         XCTAssertEqual(KeyboardLanguageList.resolve(chosen: [.french, .english], stored: nil, automatic: .german).spaceLabel, "Français")
+        XCTAssertNil(automatic.spaceCode)
+        XCTAssertEqual(list.spaceCode, "RU")
+        XCTAssertEqual(
+            KeyboardLanguageList.resolve(chosen: [.french, .frenchCanadian], stored: .frenchCanadian, automatic: .english).spaceCode,
+            "FR-CA"
+        )
         XCTAssertEqual(
             KeyboardLanguageList.resolve(chosen: [.french, .frenchCanadian], stored: .frenchCanadian, automatic: .english).spaceLabel,
             "Français (Canada)"

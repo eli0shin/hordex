@@ -19,6 +19,9 @@ final class KeyboardKeyPlaneView: UIView {
     /// or more ("Français"), else the dictation language's name ("English", "Norsk"), with
     /// the language dictations paste in while they're translated ("Español → English").
     var spaceLabel: String? { didSet { if spaceLabel != oldValue { setNeedsDisplay() } } }
+    /// The same as a code ("EN", "ES → EN"), which an iPhone's space bar shows small in its
+    /// corner, as Apple's does.
+    var spaceCode: String? { didSet { if spaceCode != oldValue { setNeedsDisplay() } } }
     /// A key just let go whose pop-up is still up: drawn held a moment longer, with it.
     var lingeringKind: KeyKind? { didSet { if lingeringKind != oldValue { invalidateChanges() } } }
     /// Called on every key going down, for clicks and haptics.
@@ -115,9 +118,8 @@ final class KeyboardKeyPlaneView: UIView {
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         let layout = engine.layout
-        // An iPad's keys are as large turned as upright, so they keep the portrait labels.
-        let isLandscape = layout.orientation == .landscape && layout.metrics.pad == nil
-        let labelScale = layout.keyLabelScale
+        // nil on an iPad, whose keys are as large turned as upright and keep `LabelStyle`'s statics.
+        let look = KeyboardKeyLook.of(layout)
         let radius = layout.metrics.cornerRadius
         var pressed = engine.pressedKinds
         if let lingeringKind { pressed.insert(lingeringKind) }
@@ -173,21 +175,21 @@ final class KeyboardKeyPlaneView: UIView {
                     continue
                 }
                 if let flick = key.flick, layout.flicksHere {
-                    drawFlickKey(key, flick: flick, in: labelFrame, isLandscape: isLandscape, labelScale: labelScale)
+                    drawFlickKey(key, flick: flick, in: labelFrame, look: look)
                     continue
                 }
-                drawCharacterLabel(key, in: labelFrame, isLandscape: isLandscape, labelScale: labelScale)
+                drawCharacterLabel(key, in: labelFrame, look: look)
             case .space:
                 // Apple's space bar unshades as it becomes the trackpad.
-                let fill = pressed.contains(.space) && !hideGlyphs ? palette.spaceHeldFill : palette.keyFill
+                let held = look == nil ? palette.spaceHeldFill : palette.functionHeldFill
+                let fill = pressed.contains(.space) && !hideGlyphs ? held : palette.keyFill
                 context.fillKeycap(frame, fill: fill, shadow: palette.keyShadow, radius: radius)
-                guard showGlyphs(), let spaceLabel else { continue }
-                drawText(
-                    spaceLabel,
-                    in: labelFrame,
-                    font: .systemFont(ofSize: isLandscape ? 13 : 14.5, weight: .regular),
-                    color: palette.keyTextMuted
-                )
+                guard showGlyphs() else { continue }
+                if look != nil {
+                    if let spaceCode { drawSpaceCode(spaceCode, in: frame) }
+                } else if let spaceLabel {
+                    drawText(spaceLabel, in: labelFrame, font: .systemFont(ofSize: 14.5, weight: .regular), color: palette.keyTextMuted)
+                }
             case .returnKey:
                 let isPressed = pressed.contains(.returnKey) && returnIsEnabled
                 let isAction = returnStyle.isAction && !hideGlyphs
@@ -212,9 +214,9 @@ final class KeyboardKeyPlaneView: UIView {
                     returnStyle.symbol,
                     in: labelFrame,
                     color: ink,
-                    pointSize: isLandscape ? 18 : 19,
+                    pointSize: look?.icon ?? 19,
                     weight: activeAction ? .medium : .regular,
-                    yOffset: isLandscape ? -0.5 : -0.33
+                    yOffset: look?.bottomIconDrop ?? -0.33
                 )
             case .shift:
                 let shift = engine.shift
@@ -226,37 +228,33 @@ final class KeyboardKeyPlaneView: UIView {
                 case .on: "shift.fill"
                 case .locked: "capslock.fill"
                 }
-                drawSymbol(symbol, in: labelFrame, color: palette.keyText, pointSize: isLandscape ? 18 : 19, yOffset: isLandscape ? -0.16 : 0.67)
+                drawSymbol(symbol, in: labelFrame, color: palette.keyText, pointSize: look?.icon ?? 19, yOffset: look?.shiftDrop ?? 0.67)
             case .delete:
                 let lit = pressed.contains(.delete)
                 context.fillKeycap(frame, fill: lit ? palette.functionHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
                 guard showGlyphs() else { continue }
-                drawSymbol(lit ? "delete.left.fill" : "delete.left", in: labelFrame, color: palette.keyText, pointSize: isLandscape ? 18.5 : 19, yOffset: isLandscape ? -0.16 : 0.33)
+                drawSymbol(lit ? "delete.left.fill" : "delete.left", in: labelFrame, color: palette.keyText, pointSize: look?.icon ?? 19, yOffset: look?.deleteDrop ?? 0.33)
             case .layerSwitch:
                 let lit = pressed.contains(key.kind)
                 context.fillKeycap(frame, fill: lit ? palette.keyHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
                 guard showGlyphs() else { continue }
-                var style = isLandscape
-                    ? (key.label == "123" && key.row == 3 ? LabelStyle(size: 15.5, weight: UIFont.Weight(rawValue: -0.05), yOffset: 0)
-                        : key.row == 3 ? LabelStyle(size: 17.75, weight: UIFont.Weight(rawValue: 0.08), yOffset: -0.83)
-                        : key.label == "#+=" ? LabelStyle(size: 12.25, weight: UIFont.Weight(rawValue: 0.2), yOffset: -1.33)
-                        : LabelStyle(size: 15.5, weight: UIFont.Weight(rawValue: -0.05), yOffset: 0))
-                    : key.row == 3 ? LabelStyle.pageKey
-                    : key.label == "#+=" ? LabelStyle.symbolsPageKey
-                    : LabelStyle(size: 15.5, yOffset: 0)
-                style = style.scaled(by: labelScale)
-                drawText(key.label, in: labelFrame, font: style.font, color: palette.keyText, yOffset: style.yOffset)
+                let style: LabelStyle = if let look {
+                    key.row == 3 ? (key.kind == .layerSwitch(.letters) ? look.lettersKey : look.numbersKey) : key.label == "#+=" ? look.symbolsKey : look.backKey
+                } else {
+                    key.row == 3 ? .pageKey : key.label == "#+=" ? .symbolsPageKey : LabelStyle(size: 15.5, yOffset: 0)
+                }
+                drawText(key.label, in: labelFrame, font: style.font, color: palette.keyText, yOffset: style.yOffset, kern: style.kern)
             case .globe:
                 let lit = pressed.contains(.globe)
                 context.fillKeycap(frame, fill: lit ? palette.functionHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
                 guard showGlyphs() else { continue }
-                drawSymbol("globe", in: labelFrame, color: palette.keyText, pointSize: isLandscape ? 16 : 19, yOffset: isLandscape ? 0 : -1)
+                drawSymbol("globe", in: labelFrame, color: palette.keyText, pointSize: look?.icon ?? 19, yOffset: look?.bottomIconDrop ?? -1)
             case .emoji:
                 let lit = pressed.contains(.emoji)
                 let fill = lit ? palette.functionHeldFill : palette.keyFill
                 context.fillKeycap(frame, fill: fill, shadow: palette.keyShadow, radius: radius)
                 guard showGlyphs() else { continue }
-                drawEmojiFace(in: labelFrame, diameter: isLandscape ? 18 : 19, context: context, keyFill: fill)
+                drawEmojiFace(in: labelFrame, diameter: look?.icon ?? 19, yOffset: look?.bottomIconDrop ?? -0.67, context: context, keyFill: fill)
             case .dismiss:
                 let lit = pressed.contains(.dismiss)
                 context.fillKeycap(frame, fill: lit ? palette.functionHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
@@ -336,24 +334,33 @@ final class KeyboardKeyPlaneView: UIView {
 
     /// A character key's label, as the key draws it without a flick: the letter's own style, or
     /// the symbol's.
-    private func drawCharacterLabel(_ key: KeyboardKey, in frame: CGRect, isLandscape: Bool, labelScale: CGFloat, color: UIColor? = nil) {
+    private func drawCharacterLabel(_ key: KeyboardKey, in frame: CGRect, look: KeyboardKeyLook?, color: UIColor? = nil) {
         let layout = engine.layout
         var label = Self.keycapLabel(engine.keycapLabel(for: key))
+        let isLetter = label.first?.isLetter == true
         let isUpperLetter = layout.layer == .letters && engine.keycapsUppercase && label.first?.isUppercase == true
-        var style = isLandscape
-            ? (isUpperLetter ? Self.landscapeCapital
-                : label.first?.isLetter == true ? Self.landscapeLowercase
-                : Self.landscapeSymbolOverrides[label] ?? Self.landscapeSymbol)
-            : isUpperLetter ? LabelStyle.capital
-            : label.first?.isLetter == true ? LabelStyle.lowercase
-            : LabelStyle.symbolOverrides[label] ?? LabelStyle.symbol
-        style = style.scaled(by: labelScale)
+        let style: LabelStyle = if let look {
+            isLetter ? look.letter(capital: isUpperLetter, row: key.row) : look.symbol(label, row: key.row)
+        } else if isUpperLetter {
+            .capital
+        } else {
+            isLetter ? .lowercase : LabelStyle.symbolOverrides[label] ?? .symbol
+        }
         if let shown = style.shows { label = shown }
-        if !isLandscape, layout.layer == .letters, label.first?.isLetter == true {
+        if layout.layer == .letters, isLetter {
             drawLetter(label, in: frame, style: style, capital: isUpperLetter, color: color)
         } else {
-            drawText(label, in: frame, font: style.font, color: color ?? palette.keyText, yOffset: style.yOffset)
+            drawText(label, in: frame.offsetBy(dx: style.xOffset, dy: 0), font: style.font, color: color ?? palette.keyText, yOffset: style.yOffset)
         }
+    }
+
+    /// The language's code small in the space bar's lower right corner, as Apple's "EN": 5 pt in
+    /// from the side, its baseline 7.4 pt up, at 30% of the label colour (20% on white keys).
+    private func drawSpaceCode(_ code: String, in frame: CGRect) {
+        let font = LabelStyle.spaceCode.font
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: palette.spaceCodeText]
+        let width = (code as NSString).size(withAttributes: attributes).width
+        (code as NSString).draw(at: CGPoint(x: frame.maxX - 5 - width, y: frame.maxY - 7.4 - font.ascender), withAttributes: attributes)
     }
 
     /// How far a pull has brought `key`'s flick character, 0 to 1; with Reduce Motion it jumps
@@ -372,7 +379,7 @@ final class KeyboardKeyPlaneView: UIView {
     /// On an iPhone (Settings › Labs › Numbers on row 1) there is no room for a label above the
     /// middle: the letter keeps its own size and place, the digit sits small above it, and a pull
     /// brings the digit down over the letter, which fades, to Apple's flick sizes for a 43 pt key.
-    private func drawFlickKey(_ key: KeyboardKey, flick: String, in frame: CGRect, isLandscape: Bool, labelScale: CGFloat) {
+    private func drawFlickKey(_ key: KeyboardKey, flick: String, in frame: CGRect, look: KeyboardKeyLook?) {
         let p = flickPull(of: key)
         let size: CGFloat
         let centre: CGFloat
@@ -390,7 +397,7 @@ final class KeyboardKeyPlaneView: UIView {
             // The phone: the letter keeps its own label, the digit sits 10.5 pt below the key's
             // top at 10.5 pt, and a pull brings it to the middle at 20 pt as the letter fades.
             if p < 1 {
-                drawCharacterLabel(key, in: frame, isLandscape: isLandscape, labelScale: labelScale, color: palette.keyText.withAlphaComponent(max(0, 1 - 2 * p)))
+                drawCharacterLabel(key, in: frame, look: look, color: palette.keyText.withAlphaComponent(max(0, 1 - 2 * p)))
             }
             size = 10.5 + 9.5 * p
             centre = frame.minY + 10.5 + (frame.midY - frame.minY - 10.5) * p
@@ -400,11 +407,13 @@ final class KeyboardKeyPlaneView: UIView {
         drawText(flick, in: flickFrame, font: UIFont.systemFont(ofSize: size, weight: .regular), color: color)
     }
 
-    private func drawText(_ text: String, in frame: CGRect, font: UIFont, color: UIColor, yOffset: CGFloat = 0) {
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+    private func drawText(_ text: String, in frame: CGRect, font: UIFont, color: UIColor, yOffset: CGFloat = 0, kern: CGFloat = 0) {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        if kern != 0 { attributes[.kern] = kern }
         let size = (text as NSString).size(withAttributes: attributes)
+        // Kern adds space after the last letter too: centre the ink, not the advance.
         let origin = CGPoint(
-            x: frame.midX - size.width / 2,
+            x: frame.midX - (size.width - kern) / 2,
             y: frame.midY - size.height / 2 + yOffset
         )
         (text as NSString).draw(at: origin, withAttributes: attributes)
@@ -426,11 +435,10 @@ final class KeyboardKeyPlaneView: UIView {
         )
     }
 
-
     /// Apple's emoji key shows a grinning face that no public SF Symbol has (iOS 27.2: an open
     /// mouth with a band of teeth; Hex drew face.smiling, a closed smile, at 16 pt turned).
     /// Drawn to measurements of its 3x screenshots on every iPhone, in pt for a 19 pt face
-    /// (18 turned): centred 0.67 above the key's middle; a 1.58 ring (a solid face in dark, its
+    /// (18 turned, 20 on the Duo): a 1.58 ring (a solid face in dark, its
     /// features cut out); 2 x 2.67 eyes 2.78 either side and 2.13 above the centre; a mouth 12.33
     /// wide, its top 0.5 below the centre at the corners and 1.5 in the middle, its bottom an arc
     /// 6.5 down; teeth a 1 pt band 1 under its top, always the light colour.
@@ -475,11 +483,11 @@ final class KeyboardKeyPlaneView: UIView {
 
     private static let emojiFace = EmojiFacePaths()
 
-    private func drawEmojiFace(in frame: CGRect, diameter: CGFloat, context: CGContext, keyFill: UIColor) {
+    private func drawEmojiFace(in frame: CGRect, diameter: CGFloat, yOffset: CGFloat, context: CGContext, keyFill: UIColor) {
         let ink = palette.keyText.cgColor
         let paths = Self.emojiFace
         context.saveGState()
-        context.translateBy(x: frame.midX, y: frame.midY - 0.67)
+        context.translateBy(x: frame.midX, y: frame.midY + yOffset)
         let k = diameter / 19
         context.scaleBy(x: k, y: k)
         if palette.keysAreDark {
@@ -557,32 +565,28 @@ final class KeyboardKeyPlaneView: UIView {
         ))
     }
 
-    /// A key label's type, fitted to Apple's keys from screenshots (iOS 27.2, the same on every
-    /// iPhone): each label's ink box and darkness against labels Hex drew at known sizes and
-    /// weights. `yOffset` moves it from the key's centre.
-    struct LabelStyle {
+    /// A key label's type. `yOffset` and `xOffset` move it from the key's centre. The statics are an iPad's,
+    /// fitted to Apple's labels by ink box and darkness (iOS 27.2); an iPhone's are
+    /// `KeyboardKeyLook`'s.
+    struct LabelStyle: Equatable {
         var size: CGFloat
         var weight: UIFont.Weight = .regular
         var yOffset: CGFloat
+        var xOffset: CGFloat = 0
+        /// The system font's own axes, where the label needs more than a size and a weight.
+        var axes: Axes?
+        /// Space between the letters of a label that has several.
+        var kern: CGFloat = 0
         /// The font's case-sensitive forms, as Apple's symbol labels use: brackets, dashes and
         /// the like sit centred on the digits instead of on lowercase letters.
         var caseSensitive = false
         /// A different glyph to draw (the key still types its own character).
         var shows: String?
 
-        /// This label at a share of its size, keeping its weight, nudge and glyph: the Duo
-        /// folded draws Apple's smaller cover labels (KeyboardLayout.keyLabelScale).
-        func scaled(by scale: CGFloat) -> LabelStyle {
-            guard scale != 1 else { return self }
-            var style = self
-            style.size *= scale
-            return style
-        }
-
         @MainActor var font: UIFont {
-            let key = FontKey(size: size, weight: weight.rawValue, caseSensitive: caseSensitive)
+            let key = FontKey(size: size, weight: weight.rawValue, axes: axes, caseSensitive: caseSensitive)
             if let font = Self.fonts[key] { return font }
-            var font = UIFont.systemFont(ofSize: size, weight: weight)
+            var font = axes?.font(size: size) ?? UIFont.systemFont(ofSize: size, weight: weight)
             if caseSensitive {
                 let settings: [[UIFontDescriptor.FeatureKey: Int]] = [[.type: kCaseSensitiveLayoutType, .selector: kCaseSensitiveLayoutOnSelector]]
                 font = UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: settings]), size: size)
@@ -594,6 +598,7 @@ final class KeyboardKeyPlaneView: UIView {
         private struct FontKey: Hashable {
             let size: CGFloat
             let weight: CGFloat
+            let axes: Axes?
             let caseSensitive: Bool
         }
 
@@ -629,33 +634,6 @@ final class KeyboardKeyPlaneView: UIView {
         /// #+= on row 3: small, 12.25 pt and heavier.
         static let symbolsPageKey = LabelStyle(size: 12.25, weight: UIFont.Weight(rawValue: 0.2), yOffset: -0.33)
     }
-
-    /// Turned, Apple's labels are about 0.875 of their portrait sizes (fitted the same way on
-    /// the 17 Pro, 17e and SE), with their own exceptions.
-    static let landscapeLowercase = LabelStyle(size: 21.5, weight: UIFont.Weight(rawValue: -0.05), yOffset: -2.17)
-    static let landscapeCapital = LabelStyle(size: 18.75, weight: UIFont.Weight(rawValue: 0.08), yOffset: -0.17)
-    static let landscapeSymbol = LabelStyle(size: 18.75, weight: UIFont.Weight(rawValue: 0.08), yOffset: -0.17, caseSensitive: true)
-    static let landscapeSymbolOverrides: [String: LabelStyle] = [
-            "-": LabelStyle(size: 19.5, weight: UIFont.Weight(rawValue: 0), yOffset: -0.5, caseSensitive: true),
-            "/": LabelStyle(size: 16.5, weight: UIFont.Weight(rawValue: 0.2), yOffset: -0.5, caseSensitive: true),
-            ":": LabelStyle(size: 21.75, weight: UIFont.Weight(rawValue: 0.04), yOffset: 2.17, caseSensitive: true),
-            ";": LabelStyle(size: 16.75, weight: UIFont.Weight(rawValue: 0.2), yOffset: 0.17, caseSensitive: true),
-            "@": LabelStyle(size: 19, weight: UIFont.Weight(rawValue: -0.05), yOffset: 0.5, caseSensitive: true),
-            "\u{201D}": LabelStyle(size: 17.5, weight: UIFont.Weight(rawValue: 0.12), yOffset: -1, caseSensitive: true),
-            ".": LabelStyle(size: 19.75, weight: UIFont.Weight(rawValue: 0.16), yOffset: 2.5, caseSensitive: true),
-            ",": LabelStyle(size: 19.5, weight: UIFont.Weight(rawValue: 0.23), yOffset: 2.16, caseSensitive: true),
-            "\u{2019}": LabelStyle(size: 16.75, weight: UIFont.Weight(rawValue: 0.23), yOffset: -1, caseSensitive: true),
-            "#": LabelStyle(size: 26, weight: UIFont.Weight(rawValue: -0.2), yOffset: -0.66, caseSensitive: true),
-            "*": LabelStyle(size: 16.75, weight: UIFont.Weight(rawValue: 0.08), yOffset: -0.5, caseSensitive: true),
-            "+": LabelStyle(size: 19.25, weight: UIFont.Weight(rawValue: -0.12), yOffset: -0.5, caseSensitive: true),
-            "=": LabelStyle(size: 15.75, weight: UIFont.Weight(rawValue: 0.16), yOffset: -0.67, caseSensitive: true),
-            "_": LabelStyle(size: 17.75, weight: UIFont.Weight(rawValue: 0.12), yOffset: 3.5, caseSensitive: true),
-            "\\": LabelStyle(size: 16.5, weight: UIFont.Weight(rawValue: 0.2), yOffset: -0.5, caseSensitive: true),
-            "|": LabelStyle(size: 17, weight: UIFont.Weight(rawValue: 0.16), yOffset: -0.17, caseSensitive: true),
-            "~": LabelStyle(size: 19.25, weight: UIFont.Weight(rawValue: 0.23), yOffset: -1.67, caseSensitive: true),
-            "^": LabelStyle(size: 15.75, weight: UIFont.Weight(rawValue: 0.16), yOffset: -1, caseSensitive: true),
-            "\u{2022}": LabelStyle(size: 29, weight: UIFont.Weight(rawValue: 0.23), yOffset: -0.5, caseSensitive: true),
-    ]
 
     /// What a character key shows: Apple's numbers page labels its quote keys with curly marks
     /// (” and ’); the keys still type straight ones.
@@ -1045,7 +1023,7 @@ final class KeyCalloutView: UIView {
 
     func show(_ balloon: KeyBalloon?, label: String, style: KeyboardKeyPlaneView.LabelStyle? = nil) {
         let style = style ?? Self.letterStyle
-        guard balloon != self.balloon || label != self.label || style.size != labelStyle.size || style.yOffset != labelStyle.yOffset else { return }
+        guard balloon != self.balloon || label != self.label || style != labelStyle else { return }
         self.balloon = balloon
         self.label = label
         labelStyle = style
@@ -1055,12 +1033,18 @@ final class KeyCalloutView: UIView {
     /// How long the pop-up stays after the finger lifts, as Apple's does.
     static let linger: TimeInterval = 0.045
 
+    /// The bubble's corners: Apple's on an iPhone, the iPad's floating keyboard keeping its own.
+    var cornerRadius = KeyCalloutView.padCornerRadius { didSet { if cornerRadius != oldValue { setNeedsDisplay() } } }
+    static let padCornerRadius: CGFloat = 12
+    static let phoneCornerRadius: CGFloat = 14.3
+
     /// A letter in the bubble, either case.
     static let letterStyle = KeyboardKeyPlaneView.LabelStyle(size: 36.5, yOffset: 0.8)
 
     /// The bubble's style for a key's label: a letter's, or for a digit or symbol the key's own
-    /// type scaled by the same 1.5.
-    static func style(for label: String) -> KeyboardKeyPlaneView.LabelStyle {
+    /// type scaled by the same 1.5. An iPhone's are its `look`'s.
+    static func style(for label: String, look: KeyboardKeyLook?) -> KeyboardKeyPlaneView.LabelStyle {
+        if let look { return look.popup(label) }
         if label.first?.isLetter == true { return letterStyle }
         let key = KeyboardKeyPlaneView.LabelStyle.symbolOverrides[label] ?? .symbol
         return KeyboardKeyPlaneView.LabelStyle(
@@ -1075,7 +1059,7 @@ final class KeyCalloutView: UIView {
 
     override func draw(_ rect: CGRect) {
         guard let balloon, let context = UIGraphicsGetCurrentContext() else { return }
-        let path = Self.path(for: balloon)
+        let path = Self.path(for: balloon, cornerRadius: cornerRadius)
         context.saveGState()
         context.setShadow(offset: CGSize(width: 0, height: 1), blur: 6, color: palette.bubbleShadow.cgColor)
         context.addPath(path)
@@ -1114,7 +1098,7 @@ final class KeyCalloutView: UIView {
     }
 
     /// The bubble: a rounded rectangle floating over the key (iOS 27), with no stem.
-    static func path(for balloon: KeyBalloon) -> CGPath {
-        UIBezierPath(roundedRect: balloon.bubble, cornerRadius: 12).cgPath
+    static func path(for balloon: KeyBalloon, cornerRadius: CGFloat) -> CGPath {
+        UIBezierPath(roundedRect: balloon.bubble, cornerRadius: cornerRadius).cgPath
     }
 }

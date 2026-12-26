@@ -150,31 +150,37 @@ final class KeyboardDuoCoverTests: XCTestCase {
         XCTAssertEqual(globe.minX, q.maxX + landscape.metrics.gap, accuracy: 0.001)
     }
 
-    /// Folded, Apple's key labels are 0.875 of its upright iPhone's: its 123's label is 70 px
-    /// wide there against Hex's 80 at 2.95 px per point (iOS 27.2). So the cover draws every
-    /// label smaller, and every other layout keeps the iPhone's sizes.
+    /// Apple sizes its labels, icons and corners for each of the Duo's screens and for a turned
+    /// iPhone, and an iPad keeps its own.
     @MainActor
-    func testOnlyTheFoldedCoverScreenDrawsSmallerLabels() {
+    func testEachIPhoneScreenHasItsOwnKeyLook() {
         let cover = KeyboardLayout(width: 466, showsGlobe: true, posture: .cover)
-        XCTAssertEqual(cover.keyLabelScale, 0.875, accuracy: 0.0001)
-        let styles: [KeyboardKeyPlaneView.LabelStyle] = [
-            .lowercase, .capital, .symbol, .pageKey, .symbolsPageKey,
-        ]
-        for style in styles {
-            XCTAssertLessThan(style.scaled(by: cover.keyLabelScale).size, style.size)
-        }
-        XCTAssertEqual(styles[0].scaled(by: cover.keyLabelScale).size, 24.5 * 0.875, accuracy: 0.0001)
+        let open = KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7)
+        let phone = KeyboardLayout(width: 402)
+        XCTAssertEqual(KeyboardKeyLook.of(phone), .phone)
+        XCTAssertEqual(KeyboardKeyLook.of(KeyboardLayout(width: 874, orientation: .landscape)), .turned)
+        XCTAssertEqual(KeyboardKeyLook.of(cover), .duoClosed)
+        let coverTurned = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75)
+        XCTAssertEqual(KeyboardKeyLook.of(coverTurned), .duoClosedTurned)
+        XCTAssertEqual(coverTurned.metrics.cornerRadius, KeyboardMetrics.duoClosedCornerRadius)
+        XCTAssertEqual(KeyboardKeyLook.of(open), .duoOpen)
+        let joined = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
+        XCTAssertEqual(KeyboardKeyLook.of(joined), .duoOpenTurned)
+        let split = KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75)
+        XCTAssertTrue(split.isSplit)
+        XCTAssertEqual(KeyboardKeyLook.of(split), .phone, "a half's keys are an iPhone's in size")
 
-        for layout in [
-            KeyboardLayout(width: 402),
-            KeyboardLayout(width: 655, posture: .unfoldedTall, windowInset: 7),
-            KeyboardLayout(width: 801, posture: .unfoldedWide, windowInset: 75),
-            KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75),
-        ] {
-            XCTAssertEqual(layout.keyLabelScale, 1, "\(layout.width) pt \(layout.posture) \(layout.orientation)")
-            for style in styles {
-                XCTAssertEqual(style.scaled(by: layout.keyLabelScale).size, style.size)
-            }
-        }
+        XCTAssertEqual(phone.metrics.cornerRadius, KeyboardMetrics.keyCornerRadius)
+        XCTAssertEqual(cover.metrics.cornerRadius, KeyboardMetrics.duoClosedCornerRadius)
+        XCTAssertEqual(open.metrics.cornerRadius, KeyboardMetrics.duoOpenCornerRadius)
+    }
+
+    /// The Hex mark is one of the row's icons: its lines are a regular SF Symbol's, and with them
+    /// it is as tall as the icon's size.
+    @MainActor
+    func testTheHexMarkIsAsTallAndHeavyAsTheIcons() {
+        let line = HexMarkPath.symbolLineWidth * 20
+        XCTAssertEqual(line, 1.5, accuracy: 0.001)
+        XCTAssertEqual(HexMarkPath.size(height: 20, lineWidth: line) * 56 / 64 + line, 20, accuracy: 0.001)
     }
 }

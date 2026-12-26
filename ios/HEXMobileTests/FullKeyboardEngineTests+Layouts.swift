@@ -121,6 +121,7 @@ extension FullKeyboardEngineTests {
         model.dictationLanguage = "nb-NO"
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertEqual(view.plane.spaceLabel, "Norsk")
+        XCTAssertEqual(view.plane.spaceCode, "NB")
 
         model.dictationLanguage = "ru-RU"
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))

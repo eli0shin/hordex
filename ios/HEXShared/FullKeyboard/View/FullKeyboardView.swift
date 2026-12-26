@@ -623,6 +623,7 @@ final class FullKeyboardView: UIView {
     /// Access, the dictation language's.
     private func refreshSpaceLabel() {
         plane.spaceLabel = languages.spaceLabel ?? (model.hasFullAccess ? model.languageSummary : nil)
+        plane.spaceCode = languages.spaceCode ?? (model.hasFullAccess ? model.languageCodeSummary : nil)
     }
 
     /// Fixtures pin where the Hex key sits; otherwise Settings › Keyboard › Hex key.
@@ -797,6 +798,9 @@ final class FullKeyboardView: UIView {
         stripView.barTouchFrame = !hasBar ? nil : bar.offsetBy(dx: -layout.stripFrame.minX, dy: -layout.stripFrame.minY)
 
         hexKey.cornerRadius = layout.metrics.cornerRadius
+        let look = KeyboardKeyLook.of(layout)
+        hexKey.icon = look.map { ($0.icon, $0.bottomIconDrop) }
+        callout.cornerRadius = look == nil ? KeyCalloutView.padCornerRadius : KeyCalloutView.phoneCornerRadius
         if let hex = layout.key(.hex) {
             hexKey.inStrip = hex.row < 0
             // Bounds and centre: the key may be mid-scale as the recording bar comes and goes.
@@ -1115,7 +1119,7 @@ final class FullKeyboardView: UIView {
         if engine.showsKeyPopups, let key = engine.previewKey, let balloon = layout.balloon(for: key) {
             endCalloutLinger()
             let label = KeyboardKeyPlaneView.keycapLabel(engine.displayLabel(for: key))
-            callout.show(balloon, label: label, style: KeyCalloutView.style(for: label))
+            callout.show(balloon, label: label, style: KeyCalloutView.style(for: label, look: KeyboardKeyLook.of(layout)))
             shownPreviewKind = key.kind
         } else if let kind = shownPreviewKind, calloutLingerWork == nil, engine.touches.isEmpty {
             // The finger lifted: Apple's pop-up and its grey key stay up 3 frames more (about

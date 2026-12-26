@@ -62,6 +62,17 @@ nonisolated struct KeyBalloon: Equatable, Sendable {
     /// than the key, 65 pt tall, its bottom 3.5 pt above the key's top (iPhone 17e and 17 Pro
     /// simulators). Hex drew iOS 26's balloon, a 46 pt bubble on a stem that hid the key.
     static let bubbleHeight: CGFloat = 65
+    /// An iPhone's from iOS 27.3's pixels: 65.7 pt tall, 68 on the Duo and 70.3 on it open and
+    /// turned, 24 pt wider than the key and 3 pt above it.
+    static func phoneBubbleHeight(_ posture: KeyboardPosture) -> CGFloat {
+        switch posture {
+        case .phone: 65.67
+        case .cover, .unfoldedTall: 68
+        case .unfoldedWide: 70.33
+        }
+    }
+    static let phoneNeck: CGFloat = 3
+    static let phoneExtraWidth: CGFloat = 24
     /// The gap between the bubble and the key below it.
     static let neck: CGFloat = 3.5
     static let extraWidth: CGFloat = 23.33
@@ -255,9 +266,13 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     /// words on Apple's line and a pending word in Apple's cell-wide bubble.
     var appleBar = false
 
-    /// Apple's keycap corners (iOS 27.2: the same on every iPhone, measured from screenshots
-    /// against keys Hex drew at known radii).
-    static let keyCornerRadius: CGFloat = 7.9
+    /// Apple's keycap corners, by the area they cut from the key's corner against keys Hex drew at
+    /// known radii (iOS 27.3): 14.5 pt² on every iPhone, upright or turned, 22.3 on the Duo closed
+    /// and 32.7 on it open.
+    static let keyCornerRadius: CGFloat = 8
+    static let duoClosedCornerRadius: CGFloat = 9.95
+    static let duoOpenCornerRadius: CGFloat = 12
+    static let padCornerRadius: CGFloat = 7.9
 
     /// iPhone portrait key geometry, as Apple's keyboard draws it beside Hex in the same field
     /// (iOS 27.2) on an 844 to 874 pt iPhone (17e, 17, 17 Pro): 43 pt keycaps on a 54 pt row
@@ -319,7 +334,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
 
     /// Turned, Apple's keys are the same on every iPhone (17e, 17 Pro, Air, 17 Pro Max and SE,
     /// iOS 27.2, beside Hex in the same field): 32 pt keycaps on a 40 pt pitch, row 4 ending
-    /// 2 pt above the bottom of a third-party keyboard's view, 7.9 pt corners, and row 4 on the
+    /// 2 pt above the bottom of a third-party keyboard's view, 8 pt corners, and row 4 on the
     /// letter columns. Under the strip: 50 pt + 154 pt of keys (4 × 32 pt + 3 × 8 pt + 2 pt) =
     /// 204 pt. Hex drew iOS 26's 27.5 pt keys on a 35.5 pt pitch, 187 pt in all, every row
     /// 2 to 17 pt below Apple's.
@@ -371,7 +386,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             KeyboardMetrics(
                 side: side, gap: gap, rowGap: rowGap, keyHeight: keyHeight,
                 stripTop: padKeepsShortcutBarClear ? padClearance : 0, stripHeight: insetStripHeight, stripBottom: stripBottom,
-                keysTop: 0, keysBottom: keysBottom, cornerRadius: keyCornerRadius, pad: placement,
+                keysTop: 0, keysBottom: keysBottom, cornerRadius: padCornerRadius, pad: placement,
                 accentCellWidth: accentCell
             )
         }
@@ -385,7 +400,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             return KeyboardMetrics(
                 side: 4, gap: 6, rowGap: 16.08, keyHeight: 38.25,
                 stripTop: 0, stripHeight: insetStripHeight, stripBottom: 11,
-                keysTop: 0, keysBottom: 14.75, cornerRadius: keyCornerRadius,
+                keysTop: 0, keysBottom: 14.75, cornerRadius: padCornerRadius,
                 modifierLetterRatio: 1.375, pad: placement
             )
         // Row 4 ends 28 pt above the screen (portrait) and 29.8 pt (landscape): 64.5 and 85.8 pt pitches.
@@ -571,7 +586,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         }
         // Measured folded and upright only; unfolded, and folded in landscape, the strip is still
         // Apple's whole bar right on the keys. Folded and upright (iOS 27.2 simulator, beside
-        // Apple's keyboard) Apple's keycaps round 9.8 pt. Where Apple's row 4 ends above the bottom of
+        // Apple's keyboard). Where Apple's row 4 ends above the bottom of
         // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded either way up, 3.3 pt on the
         // screen taller than wide and 8 pt on the wide one joined; split, 4 pt (#3683's).
         let coverPortrait = posture == .cover && orientation == .portrait
@@ -587,7 +602,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             stripBottom: coverPortrait ? stripGap : 0,
             keysTop: base.keysTop,
             keysBottom: keysBottom,
-            cornerRadius: coverPortrait ? 9.8 : base.cornerRadius,
+            cornerRadius: posture == .cover ? duoClosedCornerRadius : duoOpenCornerRadius,
             bottomRowReturnColumn: posture == .cover ? 8.5 : base.bottomRowReturnColumn,
             bottomRowLeadColumn: posture == .cover ? 1.5 : base.bottomRowLeadColumn,
             modifierLetterRatio: coverTurned ? 1.348 : base.modifierLetterRatio
@@ -886,12 +901,6 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         dvorakPunctuation && !isNumberPad && layer == .letters && letters == .dvorak && (!isSplit || field == .text)
     }
 
-    /// The Duo folded draws Apple's key labels smaller: its 123 is 70 px wide there against
-    /// Hex's 80 at 2.95 px per point (iOS 27.2), 0.875 of Hex's upright iPhone size, the same
-    /// share Apple's turned keyboard uses. Every other posture draws its labels as they are.
-    static let coverLabelScale: CGFloat = 0.875
-    var keyLabelScale: CGFloat { posture == .cover && orientation == .portrait ? Self.coverLabelScale : 1 }
-
     /// Settings › Keyboard › Number row's band is above row 1 (`KeyboardMetrics.numberRowHeight`);
     /// it holds 1 to 0, or symbols on the 123 page (`numberRowKeys`).
     var hasNumberRow: Bool { metrics.numberRowHeight > 0 }
@@ -1089,10 +1098,13 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     /// without one (space, modifiers) and in landscape, where there is no room above row 1.
     func balloon(for key: KeyboardKey) -> KeyBalloon? {
         guard showsBalloons, key.character != nil else { return nil }
-        let bubbleWidth = key.frame.width + KeyBalloon.extraWidth
-        let room = key.frame.minY - KeyBalloon.neck
-        let bubbleHeight = room >= KeyBalloon.bubbleHeight ? KeyBalloon.bubbleHeight : max(KeyBalloon.minimumBubbleHeight, room)
-        let bubbleY = max(0, key.frame.minY - KeyBalloon.neck - bubbleHeight)
+        let isPhone = metrics.pad == nil
+        let neck = isPhone ? KeyBalloon.phoneNeck : KeyBalloon.neck
+        let fullHeight = isPhone ? KeyBalloon.phoneBubbleHeight(posture) : KeyBalloon.bubbleHeight
+        let bubbleWidth = key.frame.width + (isPhone ? KeyBalloon.phoneExtraWidth : KeyBalloon.extraWidth)
+        let room = key.frame.minY - neck
+        let bubbleHeight = room >= fullHeight ? fullHeight : max(KeyBalloon.minimumBubbleHeight, room)
+        let bubbleY = max(0, key.frame.minY - neck - bubbleHeight)
         // An edge key's bubble is pushed in just far enough to stay on screen, as Apple's is.
         let minX = max(0, horizontalInset)
         let maxX = max(minX, width - horizontalInset - bubbleWidth)

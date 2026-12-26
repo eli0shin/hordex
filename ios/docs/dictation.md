@@ -877,7 +877,7 @@ iPhone, and the simulator can't transcribe.
 
 The dictation bar shows the language beside the style ("Norsk ⌄") and opens a
 tray of chips; the full keyboard's Hex key menu has a Language row with its
-own page, and the space bar names the language faintly ("English", "Norsk"),
+own page, and the space bar names the language faintly ("EN" in its corner; "English" on an iPad),
 unless the keyboard switches between two or more languages: then it names the keyboard's.
 Both offer Automatic plus up to five languages: the one set, the ones picked
 lately (`settings.dictationLanguage.recent`), then the iPhone's preferred
@@ -941,7 +941,8 @@ languages, then common ones, only those Apple translates into); picking one
 sets `experiments.translateDictation.target` and turns translation on.
 Settings keeps the full language list and the pack download under Insert in. While dictations paste translated, the Hex
 key wears the target's code ("EN") in its corner, the dictation bar shows
-"→ EN" beside the Hex mark, and the space bar reads "Español → English".
+"→ EN" beside the Hex mark, and the space bar reads "ES → EN"
+("Español → English" on an iPad).
 The App Group carries the switch, so in-keyboard dictation, a warm
 session, and the Action Button all follow it. The keyboard shares the
 app's String Catalog, so the Hex key menu is in Chinese on a Chinese iPhone.

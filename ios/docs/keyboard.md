@@ -826,7 +826,8 @@ which reads the one-layout `settings.keyboardLayout` until first written and wri
 first language there). The layouts of the iPhone's own keyboards and preferred languages
 come first ("On this iPhone"); ticking one from Automatic keeps Automatic's language beside
 it, and unticking the last goes back to Automatic. With two or more, the space bar names
-the current one ("Français", with the region only beside another French layout) and a
+the current one (on an iPhone its code small in the corner, "FR"; on an iPad "Français"; with
+the region only beside another French layout) and a
 quick swipe along it switches (left the next, right the one before): letters, accents
 and autocorrect. English and Español chosen together are Apple's bilingual "English &
 Spanish" keyboard (`KeyboardLanguageList.layout`): both type on the first one's keys and
@@ -1221,8 +1222,32 @@ both margins 18.33 pt, and upright its rows are closer together, so check agains
 stands on the letters' columns: 123, globe and emoji on q, w and e (without a globe 123 runs to
 z), space, the Hex key, and return from a gap after m to the edge. Unfolded, its keys have
 widths of their own: 51 pt each and return 81 upright, 63.6 and 100.67 turned
-(`KeyboardMetrics.bottomRowKeyWidths`). Its labels are 0.875 of the iPhone's there, as Apple's are: its 123
-is 70 px wide folded against Hex's 80 at 2.95 px per point.
+(`KeyboardMetrics.bottomRowKeyWidths`).
+
+## How the keys look (full keyboard, iPhone)
+
+An iPhone's keys look like Apple's in light and dark, on every page, upright and turned, and
+on the Duo folded and unfolded, each upright and turned (`KeyboardKeyLook`, a set of sizes for
+each). An iPad's keys are as they were. The numbers were fitted to the pixels of Apple's keys on
+iOS 27.3: an 18 Pro and Pro Max in the simulator, and Eli's screenshots of his Duo folded and
+unfolded. What those screenshots don't show is the simulator's: the Duo folded and turned, and,
+scaled as the phone's letters are to the simulator's, its capitals, digits and symbols unfolded.
+
+- **Keycaps:** white at 0.163 in dark (70 on Apple's 34 panel), white in light, with corners of
+  8 pt on every iPhone, 9.95 on the Duo folded and 12 unfolded.
+- **Labels:** Apple sets them in a keycap font other keyboards can't load. It is San Francisco
+  at its smallest optical size, slightly narrower and lighter, so Hex asks San Francisco for
+  those axes (`LabelStyle.Axes`). Symbols whose proportions differ have a size and axes each
+  (`ownShapes`). Apple's @, %, ~ and > are shapes San Francisco doesn't have, so those are close,
+  not equal.
+- **Icons:** regular SF Symbols, 19 pt upright, 18 turned and 20 on the Duo. The Hex mark is one
+  of them: as tall, its lines 1.5 pt at 20, as a symbol's are (`HexMarkPath.symbolLineWidth`).
+- **Space bar:** the language's code ("EN", or "ES → EN" when dictation pastes a translation)
+  small in the lower right corner, as Apple's, instead of its name in the middle.
+- **Pressed:** a letter under its pop-up greys, and shift, delete, return and a held space bar
+  take Apple's stronger grey. The pop-up is 24 pt wider than the key, 3 pt above it, and 65.7 pt
+  tall (68 on the Duo, 70.3 unfolded and turned); over row 1 it is shorter, because a keyboard
+  can't draw above its own view.
 
 ## Number row (full keyboard, iPhone)
 
