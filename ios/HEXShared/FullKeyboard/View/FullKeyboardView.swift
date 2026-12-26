@@ -344,6 +344,10 @@ final class FullKeyboardView: UIView {
             view.applyAppearance()
             view.setNeedsLayout()
         }
+        NotificationCenter.default.publisher(for: UIAccessibility.boldTextStatusDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.redrawKeyLabels() }
+            .store(in: &subscriptions)
 
         let initialSettings = FullKeyboardSettings()
         engine.performBatchUpdates {
@@ -1105,6 +1109,11 @@ final class FullKeyboardView: UIView {
         if globeButton.isHidden == showsGlobe || (expectedHex != nil && hexKey.frame != expectedHex) {
             setNeedsLayout()
         }
+    }
+
+    /// Bold Text was switched while the keyboard is up.
+    private func redrawKeyLabels() {
+        for view in [plane, hexKey, callout, accentCallout] as [UIView] { view.setNeedsDisplay() }
     }
 
     private func updateCallout() {

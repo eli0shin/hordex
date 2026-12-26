@@ -230,6 +230,20 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
+    /// Joined, the wide screen's rows stand where Apple's do in Eli's screenshots (iOS 27.3), first
+    /// row at 441 pt.
+    func testTheJoinedUnfoldedDuoRowsAreApples() {
+        let layout = KeyboardLayout(width: 801, showsGlobe: true, showsEmoji: true, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
+        let viewTop = 653 - layout.totalHeight
+        for (kind, top) in [(.character("q"), 441), (.character("a"), 496.3), (.character("z"), 551.7), (.space, 606.7)] as [(KeyKind, CGFloat)] {
+            let key = layout.key(kind)!.frame
+            XCTAssertEqual(viewTop + key.minY, top, accuracy: 0.5, "\(kind)")
+            XCTAssertEqual(key.height, 42.2, accuracy: 0.2, "\(kind)")
+        }
+        XCTAssertEqual(75 + layout.key(.character("q"))!.frame.minX, 85, accuracy: 0.2)
+        XCTAssertEqual(75 + layout.key(.character("p"))!.frame.maxX, 866, accuracy: 0.2)
+    }
+
     /// The bottom rows of Eli's screenshots of Apple's keyboard on the unfolded Duo (iOS 27.3), x
     /// and width on the screen, with the Hex key in the dictation key's place.
     func testUnfoldedDuoBottomRowIsApples() {
@@ -238,7 +252,7 @@ final class KeyboardLayoutTests: XCTestCase {
         let wide = KeyboardLayout(width: 801, showsGlobe: true, showsEmoji: true, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
         for (layout, inset, apple) in [
             (tall, CGFloat(7), [(18, 51), (78, 51), (138, 51), (198, 303), (510, 51), (570, 81)] as [(CGFloat, CGFloat)]),
-            (wide, 75, [(82.3, 63.7), (156.7, 63.3), (230.7, 63.7), (305, 375), (690.7, 63.7), (765, 100.7)]),
+            (wide, 75, [(85, 64), (159, 64), (233, 63.7), (306.7, 374.7), (691.3, 63.7), (765, 101)]),
         ] {
             XCTAssertEqual(bottomRow(layout), kinds)
             for (kind, (x, width)) in zip(kinds, apple) {
@@ -262,10 +276,10 @@ final class KeyboardLayoutTests: XCTestCase {
                     posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true
                 )
                 XCTAssertFalse(joined.isSplit, describe(joined))
-                XCTAssertEqual(joined.metrics.side, 7.33, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.metrics.side, 10, accuracy: 0.001, describe(joined))
                 XCTAssertEqual(joined.metrics.keyHeight, 42.2, accuracy: 0.001, describe(joined))
                 XCTAssertEqual(joined.metrics.rowGap, 13, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.totalHeight, 259.8, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.totalHeight, 256.13, accuracy: 0.001, describe(joined))
                 for row in 0..<4 {
                     let keys = joined.keys.filter { $0.row == row }.sorted { $0.hitFrame.minX < $1.hitFrame.minX }
                     XCTAssertEqual(keys.first?.hitFrame.minX ?? -1, 0, describe(joined))
@@ -275,8 +289,8 @@ final class KeyboardLayoutTests: XCTestCase {
                     }
                 }
                 guard layer == .letters else { continue }
-                XCTAssertEqual(joined.key(.character("q"))!.frame.minX, 7.33, accuracy: 0.001, describe(joined))
-                XCTAssertEqual(joined.key(.character("p"))!.frame.maxX, 790.67, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.key(.character("q"))!.frame.minX, 10, accuracy: 0.001, describe(joined))
+                XCTAssertEqual(joined.key(.character("p"))!.frame.maxX, 791, accuracy: 0.001, describe(joined))
                 XCTAssertEqual(letters(joined, row: 0).joined(), "qwertyuiop", describe(joined))
             }
         }
@@ -3265,12 +3279,12 @@ final class KeyboardLayoutTests: XCTestCase {
             for ch in ["e", "a", "i", "o", "u", "n", "c", "s", "z", "p", "q"] {
                 guard let key = layout.key(.character(ch)), let options = AccentCatalog.options(for: ch, uppercase: false) else { continue }
                 let arrangement = AccentMenu.padArrangement(options, opensLeft: key.frame.midX > width * 0.52)
-                let menu = AccentMenu.build(for: key.frame, arrangement: arrangement, in: width, cellWidth: cell, cellHeight: AccentMenu.padCellHeight)
+                let menu = AccentMenu.build(for: key.frame, arrangement: arrangement, in: width, cellWidth: cell, shape: AccentMenu.dockedPadShape)
                 let label = "\(pad) \(orientation) \(ch)"
                 XCTAssertTrue(bounds.contains(menu.bubbleFrame), "\(label): \(menu.bubbleFrame)")
                 XCTAssertEqual(menu.selectedOption, ch, label)
                 XCTAssertEqual(menu.cellFrames.first?.width ?? 0, cell, accuracy: 0.001, label)
-                XCTAssertEqual(menu.cellFrames.first?.height, AccentMenu.padCellHeight, label)
+                XCTAssertEqual(menu.cellFrames.first?.height, 53, label)
                 XCTAssertEqual(arrangement.rows.count, options.count > 5 ? 2 : 1, label)
                 XCTAssertEqual(menu.cellFrames[menu.selectedIndex].midX, key.frame.midX, accuracy: cell, label)
             }

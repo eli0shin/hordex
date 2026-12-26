@@ -518,6 +518,7 @@ final class KeyboardKeyPlaneView: UIView {
         let pointSize: CGFloat
         let weight: Int
         let rgba: UInt32
+        let bold: Bool
     }
 
     private static var symbolCache: [SymbolKey: UIImage] = [:]
@@ -544,7 +545,7 @@ final class KeyboardKeyPlaneView: UIView {
         weight: UIImage.SymbolWeight = .regular,
         yOffset: CGFloat = 0
     ) {
-        let key = SymbolKey(name: name, pointSize: pointSize, weight: weight.rawValue, rgba: Self.rgbaKey(color))
+        let key = SymbolKey(name: name, pointSize: pointSize, weight: weight.rawValue, rgba: Self.rgbaKey(color), bold: UIAccessibility.isBoldTextEnabled)
         let image: UIImage
         if let cached = Self.symbolCache[key] {
             image = cached
@@ -584,9 +585,10 @@ final class KeyboardKeyPlaneView: UIView {
         var shows: String?
 
         @MainActor var font: UIFont {
-            let key = FontKey(size: size, weight: weight.rawValue, axes: axes, caseSensitive: caseSensitive)
+            let bold = UIAccessibility.isBoldTextEnabled
+            let key = FontKey(size: size, weight: weight.rawValue, axes: axes, caseSensitive: caseSensitive, bold: bold)
             if let font = Self.fonts[key] { return font }
-            var font = axes?.font(size: size) ?? UIFont.systemFont(ofSize: size, weight: weight)
+            var font = axes?.font(size: size, bold: bold) ?? UIFont.systemFont(ofSize: size, weight: weight)
             if caseSensitive {
                 let settings: [[UIFontDescriptor.FeatureKey: Int]] = [[.type: kCaseSensitiveLayoutType, .selector: kCaseSensitiveLayoutOnSelector]]
                 font = UIFont(descriptor: font.fontDescriptor.addingAttributes([.featureSettings: settings]), size: size)
@@ -600,6 +602,8 @@ final class KeyboardKeyPlaneView: UIView {
             let weight: CGFloat
             let axes: Axes?
             let caseSensitive: Bool
+            /// iOS makes even a plain system font heavier while Bold Text is on.
+            let bold: Bool
         }
 
         @MainActor private static var fonts: [FontKey: UIFont] = [:]

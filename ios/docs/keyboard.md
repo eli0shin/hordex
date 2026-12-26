@@ -1209,19 +1209,19 @@ for each screen: 56 pt rows folded, 63.7 pt unfolded upright (49.6 pt keycaps on
 gaps) and 55.2 pt unfolded and turned (42.2 pt on 13 pt), starting as far in from the
 screen's side as Apple's. The unfolded rows are Apple's, from #3683's screenshots beside
 its keyboard on a Duo (iOS 27.3): 637, 701, 764.7 and 828.3 pt down the 951 pt screen, and
-441.3, 496.7, 551.7 and 606.7 on the 669 pt one. Hex drew 59.7 and 51.7 pt rows, a row 3.3
+441, 496.3, 551.7 and 606.7 on the 669 pt one. Hex drew 59.7 and 51.7 pt rows, a row 3.3
 and 4 pt short, its keyboard 17 and 7 pt shorter with every row under Apple's. Row 4 stands
-3.3 pt (upright), 8 pt (turned) and 4 pt (folded) above where iOS ends Hex's view, so the rows
+3.3 pt (upright), 4.3 pt (turned) and 4 pt (folded) above where iOS ends Hex's view, so the rows
 land on Apple's lines counted up from the bottom. Every key's place is from screenshots of
 Apple's keyboard on a Duo (iOS 27.3, 3 px per point), to a third of a point: folded, q starts
-18.67 pt in and p ends 16 pt from the other side; upright 18 pt either side; turned 82.33 and
-85.33 pt. Folded and turned, the keys are 80 pt in on both sides, 45.5 by 33.3 pt and 7 pt apart, in rows
+18.67 pt in and p ends 16 pt from the other side; upright 18 pt either side; turned
+85 pt either side. Folded and turned, the keys are 80 pt in on both sides, 45.5 by 33.3 pt and 7 pt apart, in rows
 286, 328.3, 370.7 and 412.7 pt down the 466 pt screen, and row 4 is on the columns below. The simulator's Apple keyboard differs there: folded its rows are 3 pt higher and
 both margins 18.33 pt, and upright its rows are closer together, so check against the phone
 (folded and turned it is the phone's). Row 4 folded
 stands on the letters' columns: 123, globe and emoji on q, w and e (without a globe 123 runs to
 z), space, the Hex key, and return from a gap after m to the edge. Unfolded, its keys have
-widths of their own: 51 pt each and return 81 upright, 63.6 and 100.67 turned
+widths of their own: 51 pt each and return 81 upright, 63.9 and 101 turned
 (`KeyboardMetrics.bottomRowKeyWidths`).
 
 ## How the keys look (full keyboard, iPhone)
@@ -1230,8 +1230,8 @@ An iPhone's keys look like Apple's in light and dark, on every page, upright and
 on the Duo folded and unfolded, each upright and turned (`KeyboardKeyLook`, a set of sizes for
 each). An iPad's keys are as they were. The numbers were fitted to the pixels of Apple's keys on
 iOS 27.3: an 18 Pro and Pro Max in the simulator, and Eli's screenshots of his Duo folded and
-unfolded. What those screenshots don't show is the simulator's: the Duo folded and turned, and,
-scaled as the phone's letters are to the simulator's, its capitals, digits and symbols unfolded.
+unfolded. Two of his pages are missing, both lowercase letters, turned: folded they are the
+simulator's, and unfolded the simulator's scaled as his phone's capitals are to its.
 
 - **Keycaps:** white at 0.163 in dark (70 on Apple's 34 panel), white in light, with corners of
   8 pt on every iPhone, 9.95 on the Duo folded and 12 unfolded.
@@ -1242,12 +1242,18 @@ scaled as the phone's letters are to the simulator's, its capitals, digits and s
   not equal.
 - **Icons:** regular SF Symbols, 19 pt upright, 18 turned and 20 on the Duo. The Hex mark is one
   of them: as tall, its lines 1.5 pt at 20, as a symbol's are (`HexMarkPath.symbolLineWidth`).
+- **Bold Text** (Settings › Accessibility): lowercase labels weigh about 100 more and every other
+  label about 215, as Apple's do. iOS makes the icons heavier itself, and the Hex mark's lines
+  follow them (2.2 pt at 20). Switching it redraws the keys at once.
 - **Space bar:** the language's code ("EN", or "ES → EN" when dictation pastes a translation)
   small in the lower right corner, as Apple's, instead of its name in the middle.
 - **Pressed:** a letter under its pop-up greys, and shift, delete, return and a held space bar
   take Apple's stronger grey. The pop-up is 24 pt wider than the key, 3 pt above it, and 65.7 pt
   tall (68 on the Duo, 70.3 unfolded and turned); over row 1 it is shorter, because a keyboard
   can't draw above its own view.
+- **A held letter's accents:** the selected one's grey fills its cell, 10 pt in from the callout
+  all round, 47.7 pt tall (50.7 on the Duo) with 10 pt corners inside the callout's 20
+  (`AccentMenu.Shape`).
 
 ## Number row (full keyboard, iPhone)
 

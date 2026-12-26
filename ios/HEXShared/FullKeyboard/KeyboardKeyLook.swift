@@ -9,9 +9,9 @@ import UIKit
 /// Apple's labels are set in a keycap font no other keyboard may load. It is San Francisco at its
 /// smallest optical size, a little narrower and lighter, so San Francisco with those axes draws
 /// the same shapes (`LabelStyle.Axes`). Every number was fitted to the pixels of Apple's keys
-/// (iOS 27.3): the 18 Pro and Pro Max in the simulator, the Duo closed and open in Eli's
-/// screenshots. What those don't show is the simulator's: the closed Duo turned as it is, and the
-/// open Duo's capitals, digits and symbols, scaled as his phone's letters are to its.
+/// (iOS 27.3): the 18 Pro and Pro Max in the simulator, the Duo closed and open, each
+/// way up, in Eli's screenshots of every page. Two lowercase pages are still the simulator's: the
+/// closed Duo's turned, and the open Duo's turned, scaled as his phone's capitals are to its.
 struct KeyboardKeyLook: Equatable {
     typealias LabelStyle = KeyboardKeyPlaneView.LabelStyle
 
@@ -26,7 +26,7 @@ struct KeyboardKeyLook: Equatable {
     /// open Duo).
     var lowercaseDrop: [CGFloat]
     var capitalDrop: [CGFloat]
-    /// Symbols Apple stands lower here than `ownShapes` does.
+    /// How much lower than `ownShapes` has them Apple stands some symbols here.
     var symbolDrops: [String: CGFloat] = [:]
     /// 123 and ABC on row 4.
     var numbersKey: LabelStyle
@@ -66,27 +66,34 @@ struct KeyboardKeyLook: Equatable {
         icon: 20, shiftDrop: 0.33, deleteDrop: 0.5, bottomIconDrop: -0.17, popupLetter: 39.1
     )
     static let duoClosedTurned = KeyboardKeyLook(
-        lowercase: 20.69, capital: 18.3, punctuation: 21.79, punctuationDrop: -0.4,
-        lowercaseDrop: [-1.67, -2, -2], capitalDrop: [0.33, 0, 1],
-        symbolDrops: ["/": 1, "_": 1, "|": 0.5],
-        numbersKey: .numbersKey(15, drop: -1, kern: 0.6), lettersKey: .lettersKey(15.06, drop: -1.33, kern: 0.4),
+        lowercase: 20.69, capital: 18.31, punctuation: 21.73, punctuationDrop: 0,
+        lowercaseDrop: [-1.67, -2, -2], capitalDrop: [0.33, 0, 0.67],
+        symbolDrops: ["/": 1, "\u{201D}": 0.6, "_": 1, "^": -0.4, "*": -0.33],
+        numbersKey: .numbersKey(15, drop: -1, kern: 0.6), lettersKey: .lettersKey(15, drop: -1, kern: 0.4),
         backKeyDrop: -1, symbolsKeyDrop: 0.33,
         icon: 20, shiftDrop: -0.33, deleteDrop: -0.17, bottomIconDrop: 0, popupLetter: 39.1
     )
     static let duoOpen = KeyboardKeyLook(
-        lowercase: 26.56, capital: 23.9, punctuation: 28.7, punctuationDrop: 0.8,
-        lowercaseDrop: [-1.33, -2, -2], capitalDrop: [1.2, 0, 0],
-        symbolDrops: [":": 1, "_": 1],
-        numbersKey: .numbersKey(19, drop: -1, kern: 0.1, axes: .duoNumbersKey), lettersKey: .lettersKey(19, drop: -1, kern: 0),
-        backKeyDrop: -1.33, symbolsKeyDrop: -0.33,
+        lowercase: 26.56, capital: 24, punctuation: 28.6, punctuationDrop: -0.2,
+        lowercaseDrop: [-1.33, -2, -2], capitalDrop: [0.33, 0.67, 0.67],
+        symbolDrops: [
+            ".": 0.87, ",": 0.4, "?": -0.27, "!": -0.47, "\u{2019}": -0.87, "@": -0.33, "\u{201D}": -0.4, "\\": -0.5,
+            "|": -0.5, "<": -0.47, ">": -0.47, "\u{2022}": -0.37, "*": 0.33, "+": -0.4,
+        ],
+        numbersKey: .numbersKey(19, drop: -1, kern: 0.1, axes: .duoNumbersKey), lettersKey: .lettersKey(19, drop: -1, kern: 0.3),
+        backKeyDrop: -1, symbolsKeyDrop: -1,
         icon: 20, shiftDrop: -0.67, deleteDrop: -0.5, bottomIconDrop: -0.17, popupLetter: 39.1
     )
     static let duoOpenTurned = KeyboardKeyLook(
-        lowercase: 30.91, capital: 27.9, punctuation: 33.4, punctuationDrop: -0.4,
-        lowercaseDrop: [-2.67, -3, -3], capitalDrop: [0.67, 0.5, 1],
-        numbersKey: .numbersKey(15.25, drop: -0.67, kern: 0.6), lettersKey: .lettersKey(15.25, drop: -0.67, kern: 0.4),
-        backKeyDrop: -0.33, symbolsKeyDrop: -0.33,
-        icon: 20, shiftDrop: 0.17, deleteDrop: 0.33, bottomIconDrop: 1, popupLetter: 41.1
+        lowercase: 27.4, capital: 24.73, punctuation: 29.24, punctuationDrop: 0.3,
+        lowercaseDrop: [-1.33, -2.33, -2.33], capitalDrop: [0.33, 1, 0.33],
+        symbolDrops: [
+            ".": 0.37, "\u{2019}": -0.36, ":": -0.33, "@": -0.33, "\u{201D}": -0.4, "\\": -0.5, "|": -0.5, "~": -0.8,
+            "£": -0.33, "\u{2022}": -0.7, "#": 0.43, "^": -0.4, "*": -0.33, "+": -0.4,
+        ],
+        numbersKey: .numbersKey(17.5, drop: -0.67, kern: 0.6), lettersKey: .lettersKey(17.5, drop: -0.67, kern: 0.6),
+        backKeyDrop: -1, symbolsKeyDrop: 0.33,
+        icon: 20, shiftDrop: 0.17, deleteDrop: 0.33, bottomIconDrop: 0, popupLetter: 41.1
     )
 
     /// nil on an iPad.
@@ -203,23 +210,29 @@ struct KeyboardKeyLook: Equatable {
 extension KeyboardKeyPlaneView.LabelStyle {
     /// San Francisco's own axes, for the shapes `UIFont.Weight` can't ask for: the system draws
     /// text at the optical size of its point size, and Apple's keycaps keep the smallest.
+    ///
+    /// Settings › Accessibility › Bold Text can't reach a font whose weight is set this way, so it
+    /// draws at `boldWeight`: Apple's lowercase gains about 100 there and every other label about
+    /// 215 (iOS 27.3, an 18 Pro).
     struct Axes: Hashable {
         let weight: CGFloat
         let opticalSize: CGFloat
         let width: CGFloat
+        var boldGain: CGFloat = 215
+        var boldWeight: CGFloat { weight + boldGain }
 
-        static let lowercase = Axes(weight: 390, opticalSize: 17, width: 95.5)
+        static let lowercase = Axes(weight: 390, opticalSize: 17, width: 95.5, boldGain: 100)
         static let capital = Axes(weight: 446, opticalSize: 17, width: 91.5)
         static let symbol = Axes(weight: 436, opticalSize: 18, width: 96)
         static let numbersKey = Axes(weight: 430, opticalSize: 23, width: 97)
         static let duoNumbersKey = Axes(weight: 436, opticalSize: 21, width: 96)
         static let lettersKey = Axes(weight: 438, opticalSize: 19.8, width: 92.8)
         static let symbolsKey = Axes(weight: 475, opticalSize: 29, width: 105.5)
-        static let popup = Axes(weight: 385, opticalSize: 19, width: 89.25)
+        static let popup = Axes(weight: 385, opticalSize: 19, width: 89.25, boldGain: 105)
         static let spaceCode = Axes(weight: 450, opticalSize: 17, width: 45)
 
-        func font(size: CGFloat) -> UIFont {
-            let variations = [Self.tag("wght"): weight, Self.tag("opsz"): opticalSize, Self.tag("wdth"): width]
+        func font(size: CGFloat, bold: Bool) -> UIFont {
+            let variations = [Self.tag("wght"): bold ? boldWeight : weight, Self.tag("opsz"): opticalSize, Self.tag("wdth"): width]
             let key = UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String)
             return UIFont(descriptor: UIFont.systemFont(ofSize: size).fontDescriptor.addingAttributes([key: variations]), size: size)
         }

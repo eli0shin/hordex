@@ -1,4 +1,5 @@
-import CoreGraphics
+import CoreText
+import UIKit
 import XCTest
 @testable import HEX
 
@@ -179,8 +180,58 @@ final class KeyboardDuoCoverTests: XCTestCase {
     /// it is as tall as the icon's size.
     @MainActor
     func testTheHexMarkIsAsTallAndHeavyAsTheIcons() {
-        let line = HexMarkPath.symbolLineWidth * 20
-        XCTAssertEqual(line, 1.5, accuracy: 0.001)
-        XCTAssertEqual(HexMarkPath.size(height: 20, lineWidth: line) * 56 / 64 + line, 20, accuracy: 0.001)
+        for (bold, width) in [(false, 1.5), (true, 2.16)] as [(Bool, CGFloat)] {
+            let line = HexMarkPath.symbolLineWidth(bold: bold) * 20
+            XCTAssertEqual(line, width, accuracy: 0.001)
+            XCTAssertEqual(HexMarkPath.size(height: 20, lineWidth: line) * 56 / 64 + line, 20, accuracy: 0.001)
+        }
+    }
+
+    /// Bold Text makes every label on an iPhone's keys heavier, lowercase less than the rest, as
+    /// Apple's keyboard does, and nothing else about its font changes.
+    @MainActor
+    func testBoldTextMakesTheKeyLabelsHeavier() {
+        func axes(_ font: UIFont) -> [Int: Double] { CTFontCopyVariation(font) as? [Int: Double] ?? [:] }
+        let weight = 0x7767_6874
+        for (axis, gain) in [
+            (.lowercase, 100), (.popup, 105), (.capital, 215), (.symbol, 215), (.numbersKey, 215), (.spaceCode, 215),
+        ] as [(KeyboardKeyPlaneView.LabelStyle.Axes, Double)] {
+            var regular = axes(axis.font(size: 20, bold: false)), bold = axes(axis.font(size: 20, bold: true))
+            XCTAssertEqual(bold[weight, default: 0] - regular[weight, default: 0], gain, accuracy: 1)
+            regular[weight] = nil
+            bold[weight] = nil
+            XCTAssertEqual(regular, bold)
+        }
+    }
+
+    /// A held letter's menu on an iPhone, as Apple's measures (iOS 27.3): the selected option's
+    /// grey fills its cell, 10 pt in from the pill all round, taller on the Duo. An iPad keeps its own.
+    @MainActor
+    func testTheAccentMenuIsShapedAsApples() throws {
+        func menu(_ layout: KeyboardLayout) throws -> AccentMenu {
+            let target = FixtureTextTarget()
+            let engine = FullKeyboardEngine(suggestionExecution: .immediate, target: target)
+            engine.performBatchUpdates {
+                engine.posture = layout.posture
+                engine.width = layout.width
+            }
+            let key = try XCTUnwrap(engine.layout.key(.character("g")))
+            engine.touchBegan(id: 1, at: CGPoint(x: key.frame.midX, y: key.frame.midY))
+            XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 1))
+            return try XCTUnwrap(engine.activeAccentMenu)
+        }
+        for (layout, height) in [
+            (KeyboardLayout(width: 402), 47.67), (KeyboardLayout(width: 466, posture: .cover), 50.67),
+        ] as [(KeyboardLayout, CGFloat)] {
+            let menu = try menu(layout)
+            let cell = menu.cellFrames[menu.selectedIndex]
+            XCTAssertEqual(cell.height, height, accuracy: 0.01)
+            XCTAssertEqual(cell.width, menu.keyFrame.width + 4, accuracy: 0.01)
+            XCTAssertEqual(menu.bubbleFrame.height, height + 20, accuracy: 0.01)
+            XCTAssertEqual(menu.cellFrames[0].minX - menu.bubbleFrame.minX, 10, accuracy: 0.01)
+            XCTAssertEqual(menu.shape.highlightInset, 0)
+            XCTAssertEqual(menu.shape.cornerRadius - menu.shape.padding, menu.shape.highlightRadius)
+        }
+        XCTAssertEqual(AccentMenu.Shape.pad.cellHeight, 47)
     }
 }

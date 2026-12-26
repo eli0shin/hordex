@@ -206,9 +206,9 @@ nonisolated enum KeyboardPosture: Equatable, Sendable {
     /// side and p ends 80 pt from the other.
     static let appleTurnedCoverInset: CGFloat = 80
 
-    /// Apple's joined keyboard on the Duo unfolded and held upright: q starts 82.33 pt in from the
-    /// screen's side and p ends 85.33 pt from the other.
-    static let appleJoinedInsets: (leading: CGFloat, trailing: CGFloat) = (82.33, 85.33)
+    /// Apple's joined keyboard on the Duo unfolded and held upright: q starts 85 pt in from the
+    /// screen's side and p ends as far from the other.
+    static let appleJoinedInsets: (leading: CGFloat, trailing: CGFloat) = (85, 85)
 }
 
 nonisolated struct KeyboardMetrics: Equatable, Sendable {
@@ -556,7 +556,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             case .unfoldedWide:
                 keyHeight = joinsUnfoldedKeyboard ? 42.2 : 41.7
                 rowGap = joinsUnfoldedKeyboard ? 13 : 13.4
-                if joinsUnfoldedKeyboard { gap = 10.6 }
+                if joinsUnfoldedKeyboard { gap = 10 }
             case .cover:
                 keyHeight = 45
                 rowGap = 11
@@ -588,12 +588,13 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         // Apple's whole bar right on the keys. Folded and upright (iOS 27.2 simulator, beside
         // Apple's keyboard). Where Apple's row 4 ends above the bottom of
         // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded either way up, 3.3 pt on the
-        // screen taller than wide and 8 pt on the wide one joined; split, 4 pt (#3683's).
+        // screen taller than wide and 4.33 pt on the wide one joined (rows at 441, 496.3, 551.7 and
+        // 606.7); split, 4 pt (#3683's).
         let coverPortrait = posture == .cover && orientation == .portrait
         let keysBottom = posture == .cover
             ? 4
             : orientation == .portrait
-                ? (posture == .unfoldedTall ? 3.3 : joinedWide ? 8 : 4)
+                ? (posture == .unfoldedTall ? 3.3 : joinedWide ? 4.33 : 4)
                 : base.keysBottom
         var duo = KeyboardMetrics(
             side: side, gap: gap, rowGap: rowGap, keyHeight: keyHeight,
@@ -612,8 +613,8 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             duo.bottomRowKeyWidths = (51, 81)
             duo.modifierLetterRatio = 1.346
         } else if orientation == .portrait, joinedWide {
-            duo.bottomRowKeyWidths = (63.6, 100.67)
-            duo.modifierLetterRatio = 1.348
+            duo.bottomRowKeyWidths = (63.9, 101)
+            duo.modifierLetterRatio = 1.342
         }
         return duo
     }

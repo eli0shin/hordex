@@ -150,8 +150,9 @@ enum HexMarkPath {
         CGPoint(x: 32, y: 41), CGPoint(x: 24.5, y: 36.75), CGPoint(x: 24.5, y: 28.25),
     ]
 
-    /// How heavy a regular SF Symbol's lines are, as a share of its point size: 1.5 pt at 20.
-    static let symbolLineWidth: CGFloat = 0.075
+    /// How heavy a regular SF Symbol's lines are, as a share of its point size: 1.5 pt at 20, and
+    /// 2.2 with Bold Text on.
+    static func symbolLineWidth(bold: Bool) -> CGFloat { bold ? 0.108 : 0.075 }
 
     /// The size to `draw` at for a mark `height` tall, its lines included.
     static func size(height: CGFloat, lineWidth: CGFloat) -> CGFloat {

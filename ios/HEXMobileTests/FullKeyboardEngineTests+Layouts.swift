@@ -332,7 +332,7 @@ extension FullKeyboardEngineTests {
         engine.joinsUnfoldedKeyboard = true
         XCTAssertFalse(engine.layout.isSplit)
         XCTAssertEqual(engine.layout.keys.filter { $0.label == "q" }.count, 1)
-        XCTAssertEqual(engine.layout.key(.character("q"))?.frame.minX ?? 0, 7.33, accuracy: 0.001)
+        XCTAssertEqual(engine.layout.key(.character("q"))?.frame.minX ?? 0, 10, accuracy: 0.001)
         engine.joinsUnfoldedKeyboard = false
         XCTAssertTrue(engine.layout.isSplit)
     }

@@ -179,7 +179,7 @@ final class HexKeyControl: UIControl {
             UIBezierPath(roundedRect: chip, cornerRadius: room / 2).fill()
         }
         let icon = inStrip ? nil : icon
-        let lineWidth = icon.map { HexMarkPath.symbolLineWidth * $0.size }
+        let lineWidth = icon.map { HexMarkPath.symbolLineWidth(bold: UIAccessibility.isBoldTextEnabled) * $0.size }
         let markSize = if let icon, let lineWidth {
             HexMarkPath.size(height: icon.size, lineWidth: lineWidth)
         } else {
