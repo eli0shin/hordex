@@ -106,6 +106,106 @@ final class KeyboardDuoCoverTests: XCTestCase {
         XCTAssertEqual(noBar.key(.character("q"))!.frame.minY, 6, accuracy: 0.001)
     }
 
+    private func turnedPad(
+        field: KeyboardFieldKind = .numberPad, globe: Bool = true, numberRow: Bool = false, showsBar: Bool = false
+    ) -> KeyboardLayout {
+        KeyboardLayout(
+            width: 528, orientation: .landscape, layer: .numbers, field: field, showsGlobe: globe, posture: .cover,
+            windowInset: 75, numberRow: numberRow, showsBar: showsBar
+        )
+    }
+
+    /// Folded and turned, the number pad's keys are as wide, as tall and as far apart as Apple's
+    /// (iOS 27.3 simulator: 227, 304 and 381 pt across the screen, 70 pt wide and 35.33 tall, tops at
+    /// 297, 339.33, 381.67 and 423.67). Apple's end 459 pt down and iOS ends Hex's view at 450, so
+    /// they stand 9 pt higher, the last row on the view's end.
+    func testTurnedCoverNumberPadIsApples() throws {
+        for showsBar in [true, false] {
+            let pad = turnedPad(showsBar: showsBar)
+            let viewTop = 450 - pad.totalHeight
+            for (row, digits) in ["123", "456", "789"].enumerated() {
+                for (column, digit) in digits.enumerated() {
+                    let frame = try XCTUnwrap(pad.key(.character(String(digit)))).frame
+                    XCTAssertEqual(75 + frame.minX, [227, 304, 381][column], accuracy: 0.01, "\(digit)")
+                    XCTAssertEqual(frame.width, 70, accuracy: 0.01, "\(digit)")
+                    XCTAssertEqual(viewTop + frame.minY + 9, [297, 339.33, 381.67][row], accuracy: 0.35, "\(digit)")
+                    XCTAssertEqual(frame.height, 35.33, accuracy: 0.1, "\(digit)")
+                }
+            }
+            let zero = try XCTUnwrap(pad.key(.character("0"))).frame
+            XCTAssertEqual(75 + zero.minX, 304, accuracy: 0.01)
+            XCTAssertEqual(viewTop + zero.minY + 9, 423.67, accuracy: 0.35)
+            XCTAssertEqual(try XCTUnwrap(pad.key(.delete)).frame.minX, 381 - 75, accuracy: 0.01)
+            let letters = KeyboardLayout(
+                width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75, showsBar: showsBar
+            )
+            XCTAssertEqual(pad.totalHeight, letters.totalHeight, "the keyboard keeps its height from a text field")
+        }
+    }
+
+    /// Folded and turned, the Hex key is a whole key left of 0, then the globe; the decimal pad's
+    /// separator keeps Apple's place beside 0 and moves both over. Every tap in the row is a key's.
+    func testTurnedCoverNumberPadKeepsTheHexKeyLeftOfZero() throws {
+        for field in [KeyboardFieldKind.numberPad, .decimalPad] {
+            for globe in [true, false] {
+                let pad = turnedPad(field: field, globe: globe)
+                let name = "\(field), globe \(globe)"
+                let row = pad.keys.filter { $0.row == 3 }.sorted { $0.frame.minX < $1.frame.minX }
+                let separator = KeyKind.character(KeyboardNumberPad.separator)
+                XCTAssertEqual(
+                    row.map(\.kind),
+                    (globe ? [.globe] : []) + [.hex] + (field == .decimalPad ? [separator] : []) + [.character("0"), .delete], name
+                )
+                for (left, right) in zip(row, row.dropFirst()) {
+                    XCTAssertEqual(right.frame.minX - left.frame.maxX, 7, accuracy: 0.01, name)
+                    XCTAssertEqual(right.hitFrame.minX, left.hitFrame.maxX, accuracy: 0.01, name)
+                }
+                XCTAssertEqual(row.first?.hitFrame.minX, 0, name)
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(row.first).frame.minX, 5, "\(name): inside the letter keys' edge")
+                XCTAssertEqual(pad.key(.hex)?.frame.width, 70, name)
+                if field == .decimalPad {
+                    XCTAssertEqual(pad.key(separator)?.frame.minX, pad.key(.character("7"))?.frame.minX, name)
+                }
+                let recording = try XCTUnwrap(pad.recordingRow)
+                XCTAssertTrue(recording.done.contains(try XCTUnwrap(pad.key(.hex)).frame), name)
+                XCTAssertLessThan(recording.done.maxX, recording.dots.minX, name)
+            }
+        }
+    }
+
+    /// With Settings › Keyboard › Number row the folded and turned pad takes that row's room too.
+    func testTurnedCoverNumberPadFillsTheNumberRow() throws {
+        let pad = turnedPad(numberRow: true)
+        let one = try XCTUnwrap(pad.key(.character("1"))).frame
+        XCTAssertEqual(one.minY, pad.metrics.stripArea + pad.metrics.keysTop, accuracy: 0.01)
+        XCTAssertGreaterThan(one.height, 40)
+        XCTAssertEqual(try XCTUnwrap(pad.key(.character("0"))).frame.maxY, pad.totalHeight, accuracy: 0.01)
+    }
+
+    /// With no bar a notice covers row 1; over the folded and turned pad it is as wide as over the
+    /// letters, since three keys' width cuts its words off.
+    func testTurnedCoverNumberPadNoticeIsAsWideAsTheLetters() throws {
+        let pad = turnedPad()
+        let letters = KeyboardLayout(
+            width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75, showsBar: false
+        )
+        XCTAssertEqual(pad.noticeCardFrame.minX, letters.noticeCardFrame.minX, accuracy: 0.01)
+        XCTAssertEqual(pad.noticeCardFrame.maxX, letters.noticeCardFrame.maxX, accuracy: 0.01)
+        let one = try XCTUnwrap(pad.key(.character("1"))).frame
+        XCTAssertTrue(pad.noticeCardFrame.minY <= one.minY && pad.noticeCardFrame.maxY >= one.maxY)
+        XCTAssertLessThan(pad.noticeCardFrame.maxY, try XCTUnwrap(pad.key(.character("4"))).frame.minY)
+    }
+
+    /// Only that pad has its own look.
+    @MainActor
+    func testOnlyTheTurnedCoverNumberPadHasItsOwnLook() {
+        XCTAssertEqual(KeyboardNumberPadLook.of(turnedPad()), .duoClosedTurned)
+        let turned = KeyboardLayout(width: 874, orientation: .landscape, layer: .numbers, field: .numberPad)
+        XCTAssertNil(KeyboardNumberPadLook.of(turned))
+        let cover = KeyboardLayout(width: 466, layer: .numbers, field: .numberPad, showsGlobe: true, posture: .cover)
+        XCTAssertNil(KeyboardNumberPadLook.of(cover))
+    }
+
     /// Folded, row 4 stands on the letters' columns: with a globe 123, globe and emoji under q, w
     /// and e, the Hex key under i and return from o; without one, 123 runs to z.
     func testCoverBottomRowStandsOnTheLettersColumns() {

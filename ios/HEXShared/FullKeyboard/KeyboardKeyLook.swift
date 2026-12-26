@@ -207,6 +207,38 @@ struct KeyboardKeyLook: Equatable {
     ]
 }
 
+/// How Apple draws the labels on a number pad's keys where they aren't its upright iPhone's: on the
+/// Duo folded and turned, the digits as large as an upright iPhone's keys have them and the letters
+/// close under them (iOS 27.3, the simulator, whose letter keys there are where Eli's phone has them).
+struct KeyboardNumberPadLook: Equatable {
+    typealias LabelStyle = KeyboardKeyPlaneView.LabelStyle
+
+    /// How far from the key's middle each row's digits and letters stand.
+    var digitDrop: [CGFloat]
+    var lettersDrop: [CGFloat]
+    /// Delete's SF Symbols point size, regular weight.
+    var icon: CGFloat
+
+    static let duoClosedTurned = KeyboardNumberPadLook(digitDrop: [-6.67, -6.33, -6.67, -5], lettersDrop: [9.33, 9.67, 9.33], icon: 23)
+
+    /// nil where the pad is drawn as an upright or turned iPhone's.
+    @MainActor
+    static func of(_ layout: KeyboardLayout) -> KeyboardNumberPadLook? {
+        layout.isTurnedCoverNumberPad ? duoClosedTurned : nil
+    }
+
+    func digit(row: Int) -> LabelStyle {
+        LabelStyle(size: 21.78, yOffset: digitDrop[min(row, digitDrop.count - 1)], axes: .symbol)
+    }
+
+    func letters(row: Int) -> LabelStyle {
+        LabelStyle(size: 10.4, yOffset: lettersDrop[min(row, lettersDrop.count - 1)], axes: .padLetters, kern: 2.1)
+    }
+
+    /// The decimal pad's `.` or `,`.
+    var separator: LabelStyle { LabelStyle(size: 22, yOffset: -2.67) }
+}
+
 extension KeyboardKeyPlaneView.LabelStyle {
     /// San Francisco's own axes, for the shapes `UIFont.Weight` can't ask for: the system draws
     /// text at the optical size of its point size, and Apple's keycaps keep the smallest.
@@ -229,6 +261,7 @@ extension KeyboardKeyPlaneView.LabelStyle {
         static let lettersKey = Axes(weight: 438, opticalSize: 19.8, width: 92.8)
         static let symbolsKey = Axes(weight: 475, opticalSize: 29, width: 105.5)
         static let popup = Axes(weight: 385, opticalSize: 19, width: 89.25, boldGain: 105)
+        static let padLetters = Axes(weight: 585, opticalSize: 20, width: 93.8)
         static let spaceCode = Axes(weight: 450, opticalSize: 17, width: 45)
 
         func font(size: CGFloat, bold: Bool) -> UIFont {

@@ -1318,7 +1318,18 @@ does on the Duo. On the Duo folded the pad spans the letter keys' edges with 7 p
 does beside its own letters; unfolded and upright Apple's pad is its split keyboard's right
 half (101.33 pt keys, 7 pt apart, ending 80 pt from the right edge, iOS 27.2) and Hex's sits
 there too, a third of a point off on the first two columns; unfolded and turned, unmeasured,
-it takes the letter keys' edges. An iPad keeps the 123 page (not measured beside Apple's).
+it takes the letter keys' edges.
+
+Folded and turned, Apple's keys are 70 pt wide and 35.33 tall, 7 pt apart, in the middle of the
+screen (227, 304 and 381 pt across its 678) with the letters under the digits (iOS 27.3 simulator;
+no screenshot from a phone). Hex's are the same size in the same columns, their digits, letters,
+separator, delete and held greys fitted to Apple's pixels (`KeyboardNumberPadLook`). A notice there
+is as wide as the letter keys' row, since three keys have no room for its words. Apple's last row ends
+459 pt down that screen, but iOS ends Hex's view at 450, so every row stands 9 pt higher than
+Apple's. The corner is too narrow to share there: the Hex key has all of it, the globe stands left
+of the Hex key, and the decimal pad's separator keeps Apple's place beside 0 and moves both over.
+
+An iPad keeps the 123 page (not measured beside Apple's).
 
 Nothing hands a number field to the next keyboard any more: before, where iOS asked Hex for a
 globe (Home-button iPhones, the Duo), a number pad switched to Apple's keyboard by itself, and

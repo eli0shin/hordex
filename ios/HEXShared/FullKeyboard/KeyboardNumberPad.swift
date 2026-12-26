@@ -46,6 +46,10 @@ nonisolated enum KeyboardNumberPad {
     static let splitKeyWidth: CGFloat = 304.0 / 3
     static let splitRightMargin: CGFloat = 80
     static let duoGap: CGFloat = 7
+    /// On the Duo folded and turned Apple's keycaps stand in the middle of the screen, closer to
+    /// square, with the letters under the digits: 227, 304 and 381 pt across the 678 pt screen,
+    /// 70 pt wide, their tops 42.22 pt apart (iOS 27.3).
+    static let turnedCoverKeySize = CGSize(width: 70, height: 35.25)
 }
 
 nonisolated extension KeyboardLayout {
@@ -53,10 +57,15 @@ nonisolated extension KeyboardLayout {
     /// number fields keep the 123 page, as Apple's iPad keyboard does).
     var isNumberPad: Bool { field.isNumberPad && metrics.pad == nil }
 
+    /// The pad on the Duo folded and turned, where Apple's has its own keys and labels.
+    var isTurnedCoverNumberPad: Bool { isNumberPad && posture == .cover && orientation == .landscape }
+
     /// The pad's keys: four rows in the letter keys' band (with Settings › Keyboard › Number
     /// row, its band too), Apple's columns, and in the corner left of 0, which Apple's
     /// leaves blank (or gives the decimal separator), the Hex key. It shares the corner evenly with
-    /// the globe where the keyboard draws its own, and the separator.
+    /// the globe where the keyboard draws its own, and the separator. On the Duo folded and turned
+    /// the corner is too narrow to share, and there is room beside it: the separator keeps Apple's
+    /// place, and the Hex key and then the globe stand left of what is there.
     static func buildNumberPadKeys(
         width: CGFloat,
         metrics m: KeyboardMetrics,
@@ -70,9 +79,16 @@ nonisolated extension KeyboardLayout {
     ) -> [KeyboardKey] {
         let split = posture.splitsKeyboard && orientation == .portrait && !joinsUnfoldedKeyboard
         let gap = posture == .phone ? KeyboardNumberPad.gap : KeyboardNumberPad.duoGap
-        let top = m.stripArea + m.keysTop
-        let bottom = m.totalHeight - m.keysBottom
-        let keyHeight = (bottom - top - 3 * gap) / 4
+        let turnedCover = posture == .cover && orientation == .landscape
+        var top = m.stripArea + m.keysTop
+        // Apple's folded and turned pad ends 459 pt down the screen, 9 pt below where iOS ends
+        // Hex's view, so Hex's ends where the view does, as low as it can.
+        let bottom = turnedCover ? m.totalHeight : m.totalHeight - m.keysBottom
+        var keyHeight = (bottom - top - 3 * gap) / 4
+        if turnedCover, m.numberRowHeight == 0, keyHeight > KeyboardNumberPad.turnedCoverKeySize.height {
+            keyHeight = KeyboardNumberPad.turnedCoverKeySize.height
+            top = bottom - 4 * keyHeight - 3 * gap
+        }
         // Columns: Apple's upright iPhone pad runs edge to edge; turned, its keycaps are centred;
         // on the Duo split, its right half; elsewhere on the Duo, the letter keys' edges.
         var columns: [(x: CGFloat, w: CGFloat)]
@@ -81,7 +97,7 @@ nonisolated extension KeyboardLayout {
             let x0 = width - inset - KeyboardNumberPad.splitRightMargin - 3 * w - 2 * gap
             columns = (0..<3).map { (x0 + CGFloat($0) * (w + gap), w) }
         } else if orientation == .landscape || posture == .unfoldedWide {
-            let w = KeyboardNumberPad.landscapeKeyWidth
+            let w = turnedCover ? KeyboardNumberPad.turnedCoverKeySize.width : KeyboardNumberPad.landscapeKeyWidth
             let x0 = ((width - 3 * w - 2 * gap) / 2).rounded()
             columns = (0..<3).map { (x0 + CGFloat($0) * (w + gap), w) }
         } else {
@@ -110,6 +126,24 @@ nonisolated extension KeyboardLayout {
                 let x1 = c == 2 ? width : col.x + col.w + gap / 2
                 let frame = CGRect(x: col.x, y: y, width: col.w, height: keyHeight)
                 let hit = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+                if r == 3, c == 0, turnedCover {
+                    // From 0 leftwards; the globe is a letter key wide, as on the letters page.
+                    var corner: [(kind: KeyKind, label: String, width: CGFloat)] = []
+                    if let kind { corner.append((kind, KeyboardNumberPad.separator, col.w)) }
+                    corner.append((.hex, "hex", col.w))
+                    if showsGlobe { corner.append((.globe, "globe", letterWidth(innerWidth: width - 2 * inset, metrics: m))) }
+                    var right = col.x + col.w
+                    for (i, key) in corner.enumerated() {
+                        let part = CGRect(x: right - key.width, y: y, width: key.width, height: keyHeight)
+                        let from = i == corner.count - 1 ? 0 : part.minX - gap / 2
+                        keys.append(KeyboardKey(
+                            kind: key.kind, row: r, frame: part,
+                            hitFrame: CGRect(x: from, y: y0, width: right + gap / 2 - from, height: y1 - y0), label: key.label
+                        ))
+                        right = part.minX - gap
+                    }
+                    continue
+                }
                 if r == 3, c == 0 {
                     var corner: [(kind: KeyKind, label: String)] = []
                     if showsGlobe { corner.append((.globe, "globe")) }
