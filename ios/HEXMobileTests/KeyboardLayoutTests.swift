@@ -180,9 +180,9 @@ final class KeyboardLayoutTests: XCTestCase {
             XCTAssertEqual(layout.totalHeight, KeyboardLayout.height(for: .portrait, posture: layout.posture), describe(layout))
         }
         // Folded and turned (`KeyboardDuoCoverTests` has every key): 44 pt of bar, four 33.3 pt
-        // rows 8.9 pt apart, and 4 pt.
+        // rows 8.9 pt apart, the last on the view's end.
         let land = KeyboardLayout(width: 528, orientation: .landscape, posture: .cover, windowInset: 75)
-        XCTAssertEqual(land.totalHeight, 207.9, accuracy: 0.001)
+        XCTAssertEqual(land.totalHeight, 203.9, accuracy: 0.001)
     }
 
 
@@ -231,17 +231,24 @@ final class KeyboardLayoutTests: XCTestCase {
     }
 
     /// Joined, the wide screen's rows stand where Apple's do in Eli's screenshots (iOS 27.3), first
-    /// row at 441 pt.
+    /// row at 441 pt, with the bar and without. Without it the keyboard's edge is Apple's too, at
+    /// 428 pt: iOS draws 7 pt of its own above Hex's view.
     func testTheJoinedUnfoldedDuoRowsAreApples() {
-        let layout = KeyboardLayout(width: 801, showsGlobe: true, showsEmoji: true, posture: .unfoldedWide, windowInset: 75, joinsUnfoldedKeyboard: true)
-        let viewTop = 653 - layout.totalHeight
-        for (kind, top) in [(.character("q"), 441), (.character("a"), 496.3), (.character("z"), 551.7), (.space, 606.7)] as [(KeyKind, CGFloat)] {
-            let key = layout.key(kind)!.frame
-            XCTAssertEqual(viewTop + key.minY, top, accuracy: 0.5, "\(kind)")
-            XCTAssertEqual(key.height, 42.2, accuracy: 0.2, "\(kind)")
+        for showsBar in [true, false] {
+            let layout = KeyboardLayout(
+                width: 801, showsGlobe: true, showsEmoji: true, posture: .unfoldedWide, windowInset: 75,
+                joinsUnfoldedKeyboard: true, showsBar: showsBar
+            )
+            let viewTop = 653 - layout.totalHeight
+            for (kind, top) in [(.character("q"), 441), (.character("a"), 496.3), (.character("z"), 551.7), (.space, 606.7)] as [(KeyKind, CGFloat)] {
+                let key = layout.key(kind)!.frame
+                XCTAssertEqual(viewTop + key.minY, top, accuracy: 0.5, "\(kind)")
+                XCTAssertEqual(key.height, 42.2, accuracy: 0.2, "\(kind)")
+            }
+            XCTAssertEqual(75 + layout.key(.character("q"))!.frame.minX, 85, accuracy: 0.2)
+            XCTAssertEqual(75 + layout.key(.character("p"))!.frame.maxX, 866, accuracy: 0.2)
+            if !showsBar { XCTAssertEqual(viewTop - 7, 428, accuracy: 0.5) }
         }
-        XCTAssertEqual(75 + layout.key(.character("q"))!.frame.minX, 85, accuracy: 0.2)
-        XCTAssertEqual(75 + layout.key(.character("p"))!.frame.maxX, 866, accuracy: 0.2)
     }
 
     /// The bottom rows of Eli's screenshots of Apple's keyboard on the unfolded Duo (iOS 27.3), x
@@ -577,6 +584,7 @@ final class KeyboardLayoutTests: XCTestCase {
         for (width, orientation, posture, inset, top) in [
             (CGFloat(402), KeyboardOrientation.portrait, KeyboardPosture.phone, CGFloat(0), CGFloat(25)),
             (874, .landscape, .phone, 0, 6), (452, .portrait, .cover, 7, 8), (655, .portrait, .unfoldedTall, 7, 8),
+            (801, .portrait, .unfoldedWide, 75, 6),
         ] {
             let bar = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset)
             let none = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset, showsBar: false)

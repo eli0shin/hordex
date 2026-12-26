@@ -50,6 +50,8 @@ nonisolated enum KeyboardNumberPad {
     /// square, with the letters under the digits: 227, 304 and 381 pt across the 678 pt screen,
     /// 70 pt wide, their tops 42.22 pt apart (iOS 27.3).
     static let turnedCoverKeySize = CGSize(width: 70, height: 35.25)
+    /// Those rows are 2.1 pt taller than the letters', out of the room above row 1.
+    static let turnedCoverExtraHeight: CGFloat = 2.25
 }
 
 nonisolated extension KeyboardLayout {
@@ -85,8 +87,8 @@ nonisolated extension KeyboardLayout {
         // Hex's view, so Hex's ends where the view does, as low as it can.
         let bottom = turnedCover ? m.totalHeight : m.totalHeight - m.keysBottom
         var keyHeight = (bottom - top - 3 * gap) / 4
-        if turnedCover, m.numberRowHeight == 0, keyHeight > KeyboardNumberPad.turnedCoverKeySize.height {
-            keyHeight = KeyboardNumberPad.turnedCoverKeySize.height
+        if turnedCover, m.numberRowHeight == 0 {
+            keyHeight = min(KeyboardNumberPad.turnedCoverKeySize.height, keyHeight + KeyboardNumberPad.turnedCoverExtraHeight / 4)
             top = bottom - 4 * keyHeight - 3 * gap
         }
         // Columns: Apple's upright iPhone pad runs edge to edge; turned, its keycaps are centred;

@@ -53,34 +53,34 @@ final class KeyboardDuoCoverTests: XCTestCase {
         }
     }
 
-    /// Folded and turned, every key as Apple's in Eli's screenshots of its capitals, 123 and #+=
-    /// pages (iOS 27.3, the 678 × 466 pt screen): x, width and top on the screen, with the Hex key
-    /// in the dictation key's place. iOS ends the keyboard's view 450 pt down.
+    /// Folded and turned, every key as Apple's in Eli's screenshot of it (iOS 27.3, the 678 × 466 pt
+    /// screen): x, width and top on the screen, with the Hex key in the dictation key's place. The
+    /// 123 and #+= pages have the letters' columns and rows. iOS ends the keyboard's view 450 pt down.
     func testTurnedCoverKeysAreApples() {
         typealias Key = (kind: KeyKind, x: CGFloat, width: CGFloat, top: CGFloat)
         let rowFour: [Key] = [
-            (.globe, 132.7, 45.5, 412.7), (.emoji, 185, 45.5, 412.7), (.space, 237.7, 229, 412.7),
-            (.hex, 473.7, 45.5, 412.7), (.returnKey, 526.3, 71.7, 412.7), (.delete, 536.7, 61.3, 370.7),
+            (.globe, 135.3, 45.2, 416.7), (.emoji, 187.3, 45.2, 416.7), (.space, 239.7, 228, 416.7),
+            (.hex, 474.7, 45.2, 416.7), (.returnKey, 526.7, 71.3, 416.7), (.delete, 537, 61, 374.7),
         ]
         let punctuation: [Key] = [
-            (.character("."), 158.7, 66.5, 370.7), (.character("?"), 305.7, 66.5, 370.7), (.character("'"), 452.7, 66.5, 370.7),
+            (.character("."), 161.3, 66, 374.7), (.character("?"), 307.6, 66, 374.7), (.character("'"), 453.8, 66, 374.7),
         ]
         let pages: [(KeyboardLayer, [Key])] = [
             (.letters, [
-                (.character("q"), 80, 45.5, 286), (.character("p"), 552.7, 45.5, 286),
-                (.character("a"), 106.3, 45.5, 328.3), (.character("l"), 526.3, 45.5, 328.3),
-                (.shift, 80, 61.3, 370.7), (.character("z"), 158.7, 45.5, 370.7), (.character("m"), 473.7, 45.5, 370.7),
-                (.layerSwitch(.numbers), 80, 45.5, 412.7),
+                (.character("q"), 83, 45.2, 290), (.character("p"), 552.7, 45.2, 290),
+                (.character("a"), 109, 45.2, 332.3), (.character("l"), 526.7, 45.2, 332.3),
+                (.shift, 83, 61, 374.7), (.character("z"), 161.3, 45.2, 374.7), (.character("m"), 474.7, 45.2, 374.7),
+                (.layerSwitch(.numbers), 83, 45.2, 416.7),
             ]),
             (.numbers, punctuation + [
-                (.character("1"), 80, 45.5, 286), (.character("0"), 552.7, 45.5, 286),
-                (.character("-"), 80, 45.5, 328.3), (.character("\""), 552.7, 45.5, 328.3),
-                (.layerSwitch(.symbols), 80, 61.3, 370.7), (.layerSwitch(.letters), 80, 45.5, 412.7),
+                (.character("1"), 83, 45.2, 290), (.character("0"), 552.7, 45.2, 290),
+                (.character("-"), 83, 45.2, 332.3), (.character("\""), 552.7, 45.2, 332.3),
+                (.layerSwitch(.symbols), 83, 61, 374.7), (.layerSwitch(.letters), 83, 45.2, 416.7),
             ]),
             (.symbols, punctuation + [
-                (.character("["), 80, 45.5, 286), (.character("="), 552.7, 45.5, 286),
-                (.character("_"), 80, 45.5, 328.3), (.character("•"), 552.7, 45.5, 328.3),
-                (.layerSwitch(.numbers), 80, 61.3, 370.7), (.layerSwitch(.letters), 80, 45.5, 412.7),
+                (.character("["), 83, 45.2, 290), (.character("="), 552.7, 45.2, 290),
+                (.character("_"), 83, 45.2, 332.3), (.character("•"), 552.7, 45.2, 332.3),
+                (.layerSwitch(.numbers), 83, 61, 374.7), (.layerSwitch(.letters), 83, 45.2, 416.7),
             ]),
         ]
         for (width, windowInset) in [(528.0, 75.0), (678, 0)] {
@@ -104,6 +104,7 @@ final class KeyboardDuoCoverTests: XCTestCase {
         // Apple's row 1 starts 13 pt below its keyboard's edge, 7 pt of which iOS draws.
         let noBar = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75, showsBar: false)
         XCTAssertEqual(noBar.key(.character("q"))!.frame.minY, 6, accuracy: 0.001)
+        XCTAssertEqual(450 - noBar.totalHeight - 7, 277, accuracy: 0.4)
     }
 
     private func turnedPad(
@@ -161,7 +162,7 @@ final class KeyboardDuoCoverTests: XCTestCase {
                     XCTAssertEqual(right.hitFrame.minX, left.hitFrame.maxX, accuracy: 0.01, name)
                 }
                 XCTAssertEqual(row.first?.hitFrame.minX, 0, name)
-                XCTAssertGreaterThanOrEqual(try XCTUnwrap(row.first).frame.minX, 5, "\(name): inside the letter keys' edge")
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(row.first).frame.minX, 8, "\(name): inside the letter keys' edge")
                 XCTAssertEqual(pad.key(.hex)?.frame.width, 70, name)
                 if field == .decimalPad {
                     XCTAssertEqual(pad.key(separator)?.frame.minX, pad.key(.character("7"))?.frame.minX, name)
@@ -237,10 +238,10 @@ final class KeyboardDuoCoverTests: XCTestCase {
         func turned(globe: Bool) -> KeyboardLayout {
             KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: globe, showsEmoji: true, posture: .cover, windowInset: 75)
         }
-        // Apple's without a globe (iOS 27.3 simulator): 123 80 pt in and 71.7 wide, then emoji on z.
+        // Without a globe 123 runs from q's edge to z, as Apple's (iOS 27.3 simulator), then emoji on z.
         let plain = turned(globe: false)
-        XCTAssertEqual(75 + plain.key(.layerSwitch(.numbers))!.frame.minX, 80, accuracy: 0.4)
-        XCTAssertEqual(plain.key(.layerSwitch(.numbers))!.frame.width, 71.7, accuracy: 0.4)
+        XCTAssertEqual(75 + plain.key(.layerSwitch(.numbers))!.frame.minX, 83, accuracy: 0.4)
+        XCTAssertEqual(plain.key(.layerSwitch(.numbers))!.frame.width, 71.3, accuracy: 0.4)
         XCTAssertEqual(plain.key(.emoji)!.frame.minX, plain.key(.character("z"))!.frame.minX, accuracy: 0.001)
 
         let landscape = turned(globe: true)
