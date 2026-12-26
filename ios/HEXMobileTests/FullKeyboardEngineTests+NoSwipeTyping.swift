@@ -8,7 +8,7 @@ extension FullKeyboardEngineTests {
     private func keyboardWithSwipesSaved(pad: KeyboardPadPlacement?, width: CGFloat) throws -> (FullKeyboardView, FixtureTextTarget) {
         let shared = try XCTUnwrap(KeyboardBridge.sharedDefaults)
         for key in ["experiments.swipeTyping", "experiments.swipeMoreLanguages"] {
-            let was = shared.object(forKey: key)
+            let was = shared.object(forKey: key) as? Bool
             addTeardownBlock { KeyboardBridge.sharedDefaults?.set(was, forKey: key) }
             shared.set(true, forKey: key)
         }
@@ -60,7 +60,7 @@ extension FullKeyboardEngineTests {
             for letter in "qwertyuiopasdfghjklzxcvbnm" {
                 let key = try XCTUnwrap(view.engine.layout.key(.character(String(letter))))
                 for end in [key.hitFrame.minX - 10, key.hitFrame.maxX + 10] {
-                    field.text = ""
+                    while field.hasText { field.deleteBackward() }
                     view.engine.configureForField()
                     let start = CGPoint(x: key.frame.midX, y: key.frame.midY)
                     plane.began(id: 1, sample: TypingLogTouchSample(point: start, timestamp: 1))
