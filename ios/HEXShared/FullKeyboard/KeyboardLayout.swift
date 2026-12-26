@@ -956,10 +956,15 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     }
 
     /// Where a field with no bar shows a notice: over row 1's keys, a gap wider all round, so the
-    /// keyboard keeps its height.
+    /// keyboard keeps its height. The number pad's three keys on the Duo folded and turned are too
+    /// narrow for a notice's words, so there it is as wide as the letter keys' row.
     var noticeCardFrame: CGRect {
-        let row = keys.filter { $0.row == 0 }.reduce(CGRect.null) { $0.union($1.frame) }
+        var row = keys.filter { $0.row == 0 }.reduce(CGRect.null) { $0.union($1.frame) }
         guard !row.isNull else { return .zero }
+        if isTurnedCoverNumberPad {
+            row.origin.x = liveColumn.lowerBound
+            row.size.width = liveColumn.upperBound - liveColumn.lowerBound
+        }
         let spread = min(4, metrics.rowGap / 2, metrics.stripBottom / 2)
         return row.insetBy(dx: 0, dy: -spread)
     }

@@ -71,6 +71,9 @@ struct FullKeyboardPalette: Equatable {
     /// Automatic's held key, for what's held on the glass rather than on a key: the number
     /// pad's delete and separator.
     var systemHeldFill: UIColor { isDark ? UIColor(white: 1, alpha: 0.32) : Self.rgb(0xDEDEDE) }
+    /// The same where the pad has Apple's own look (`KeyboardNumberPadLook`): 191, 192, 197;
+    /// 122 in dark (iOS 27.3).
+    var systemPadHeldFill: UIColor { isDark ? UIColor(white: 1, alpha: 0.4) : Self.rgb(0xBFC0C5) }
     /// A held shift, delete, globe, emoji or return key: Apple's darker grey (197, 197, 201;
     /// 131 on dark keys).
     var functionHeldFill: UIColor { colors?.functionHeldFill ?? (isDark ? UIColor(white: 1, alpha: 0.44) : Self.rgb(0xC5C5C9)) }

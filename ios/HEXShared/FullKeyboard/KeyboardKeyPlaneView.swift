@@ -150,7 +150,7 @@ final class KeyboardKeyPlaneView: UIView {
                 ? CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height + layout.metrics.bottomRowTrim)
                 : frame
             if layout.isNumberPad, key.kind != .hex, key.kind != .globe {
-                drawNumberPadKey(key, in: frame, pressed: pressed.contains(key.kind), landscape: layout.orientation == .landscape, context: context, radius: radius, showGlyphs: showGlyphs)
+                drawNumberPadKey(key, in: frame, pressed: pressed.contains(key.kind), landscape: layout.orientation == .landscape, look: KeyboardNumberPadLook.of(layout), context: context, radius: radius, showGlyphs: showGlyphs)
                 continue
             }
             switch key.kind {
@@ -268,12 +268,15 @@ final class KeyboardKeyPlaneView: UIView {
     /// a digit in 22 pt type, its centre 19 pt below a 48 pt keycap's top, and upright the
     /// letters under it in 10 pt semibold capitals spaced apart, centred 38.5 pt down; turned,
     /// the digit centred and the letters right of it. Delete and the decimal separator stand
-    /// on the backdrop without a keycap; a press greys the keycap and raises no pop-up.
+    /// on the backdrop without a keycap; a press greys the keycap and raises no pop-up. `look` has
+    /// the sizes where Apple draws them differently; a digit held there takes the darker grey of
+    /// Apple's shift and delete (197, 198, 203; 128 in dark, iOS 27.3).
     private func drawNumberPadKey(
         _ key: KeyboardKey,
         in frame: CGRect,
         pressed: Bool,
         landscape: Bool,
+        look: KeyboardNumberPadLook?,
         context: CGContext,
         radius: CGFloat,
         showGlyphs: () -> Bool
@@ -282,17 +285,27 @@ final class KeyboardKeyPlaneView: UIView {
         // The digits are keys and take a theme; delete and the separator stand on iOS's glass,
         // so they keep the system's grey and ink even pressed.
         if digit {
-            context.fillKeycap(frame, fill: pressed ? palette.keyHeldFill : palette.keyFill, shadow: palette.keyShadow, radius: radius)
+            let held = look == nil ? palette.keyHeldFill : palette.functionHeldFill
+            context.fillKeycap(frame, fill: pressed ? held : palette.keyFill, shadow: palette.keyShadow, radius: radius)
         } else if pressed {
-            context.fillKeycap(frame, fill: palette.systemHeldFill, shadow: .clear, radius: radius)
+            context.fillKeycap(frame, fill: look == nil ? palette.systemHeldFill : palette.systemPadHeldFill, shadow: .clear, radius: radius)
         }
         let ink = digit ? palette.keyText : palette.textBase
         guard showGlyphs() else { return }
         if key.kind == .delete {
-            drawSymbol(pressed ? "delete.left.fill" : "delete.left", in: frame, color: ink, pointSize: 20)
+            drawSymbol(pressed ? "delete.left.fill" : "delete.left", in: frame, color: ink, pointSize: look?.icon ?? 20)
             return
         }
         guard let text = key.character else { return }
+        if let look {
+            let style = digit ? look.digit(row: key.row) : look.separator
+            drawText(text, in: frame, font: style.font, color: ink, yOffset: style.yOffset)
+            if let letters = KeyboardNumberPad.letters(for: text) {
+                let style = look.letters(row: key.row)
+                drawText(letters, in: frame, font: style.font, color: ink, yOffset: style.yOffset, kern: style.kern)
+            }
+            return
+        }
         let digitFont = UIFont.systemFont(ofSize: 22, weight: .regular)
         let scale = frame.height / 48
         let letters = KeyboardNumberPad.letters(for: text)
