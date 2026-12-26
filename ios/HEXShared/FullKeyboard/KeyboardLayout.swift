@@ -202,9 +202,9 @@ nonisolated enum KeyboardPosture: Equatable, Sendable {
     /// on the cover screen, against 18.67 before q.
     var appleTrailingKeyInset: CGFloat? { self == .cover ? 16 : appleKeyInset }
 
-    /// Apple's keyboard on the Duo folded and turned: q starts 80 pt in from the 678 pt screen's
+    /// Apple's keyboard on the Duo folded and turned: q starts 83 pt in from the 678 pt screen's
     /// side and p ends 80 pt from the other.
-    static let appleTurnedCoverInset: CGFloat = 80
+    static let appleTurnedCoverInsets: (leading: CGFloat, trailing: CGFloat) = (83, 80)
 
     /// Apple's joined keyboard on the Duo unfolded and held upright: q starts 85 pt in from the
     /// screen's side and p ends as far from the other.
@@ -462,11 +462,15 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
 
     /// How far Apple's row 1 starts below its keyboard's edge in a field with no bar (iOS 27.3,
     /// iPhone 18 Pro and Duo): 25 pt upright, 6 pt turned, and 13 pt in the Duo's platter either
-    /// way up, some of which iOS draws above a third-party keyboard's view: 5 pt upright (Eli's
-    /// screenshots of both keyboards) and 7 pt folded and turned (the simulator).
+    /// way up, some of which iOS draws above a third-party keyboard's view: 5 pt upright and 7 pt
+    /// turned (Eli's screenshots of both keyboards).
     static func topGapWithoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> CGFloat {
         if orientation == .landscape { return 6 }
-        return posture == .phone ? 25 : 8
+        return switch posture {
+        case .phone: 25
+        case .cover, .unfoldedTall: 8
+        case .unfoldedWide: 6
+        }
     }
 
     private func withoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> KeyboardMetrics {
@@ -541,8 +545,9 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         // one, 41.4 pt keycaps). The 4 pt a row Hex drew short there left its keys above Apple's
         // and its keyboard 17 pt shorter, the issue's "shorter, and the rows spaced slightly
         // closer together".
-        // Folded and turned, Eli's screenshots of Apple's keyboard (iOS 27.3) have rows at 286,
-        // 328.3, 370.7 and 412.7 pt on the 466 pt-tall screen, 33.3 pt keycaps 7 pt apart.
+        // Folded and turned, Eli's screenshot of Apple's keyboard (iOS 27.3) has rows at 290,
+        // 332.3, 374.7 and 416.7 pt on the 466 pt-tall screen, 33.3 pt keycaps 7 pt apart. Apple's
+        // is sometimes 4 pt higher and starts 80 pt in; Hex keeps the lower place.
         let coverTurned = posture == .cover && orientation == .landscape
         var keyHeight = base.keyHeight
         var rowGap = base.rowGap
@@ -575,7 +580,8 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         let side: CGFloat
         var trailingSide: CGFloat?
         if coverTurned {
-            side = max(0, KeyboardPosture.appleTurnedCoverInset - windowInset)
+            side = max(0, KeyboardPosture.appleTurnedCoverInsets.leading - windowInset)
+            trailingSide = max(0, KeyboardPosture.appleTurnedCoverInsets.trailing - windowInset)
         } else if orientation == .landscape {
             side = base.side
         } else {
@@ -587,12 +593,12 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         // Measured folded and upright only; unfolded, and folded in landscape, the strip is still
         // Apple's whole bar right on the keys. Folded and upright (iOS 27.2 simulator, beside
         // Apple's keyboard). Where Apple's row 4 ends above the bottom of
-        // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded either way up, 3.3 pt on the
-        // screen taller than wide and 4.33 pt on the wide one joined (rows at 441, 496.3, 551.7 and
-        // 606.7); split, 4 pt (#3683's).
+        // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded and upright, right on
+        // it folded and turned, 3.3 pt on the screen taller than wide and 4.33 pt on the wide one
+        // joined (rows at 441, 496.3, 551.7 and 606.7); split, 4 pt (#3683's).
         let coverPortrait = posture == .cover && orientation == .portrait
-        let keysBottom = posture == .cover
-            ? 4
+        let keysBottom: CGFloat = posture == .cover
+            ? (coverTurned ? 0 : 4)
             : orientation == .portrait
                 ? (posture == .unfoldedTall ? 3.3 : joinedWide ? 4.33 : 4)
                 : base.keysBottom
