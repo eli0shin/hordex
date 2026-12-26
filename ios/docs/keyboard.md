@@ -703,7 +703,14 @@ them as words). An expression is blocked only as the pair ("blow job"), never it
 alone. A word it may not offer, typed in full, is never corrected (as on Android); your own `UILexicon` words
 (Contacts names, text replacements) are always offered.
 
-## Swipe typing (Settings › Keyboard › Swipe typing)
+## Swipe typing (Hex's; off in Hordex)
+
+Hordex has no swipe typing: `FullKeyboardSettings.swipeTyping` is always false, whatever is
+saved on the device, and Settings has none of the switches below. Every layout keeps a drag as
+a slide to another key: a letter keeps its touch until the finger is 12.5 pt past the key's
+edge (`FullKeyboardEngine.characterBorderCushion`), then the key under it types on lifting.
+Hex's code stays, tested but unused, so Hex's updates still merge. The rest of this section is
+how it works in Hex.
 
 On by default (stored as
 `experiments.swipeTyping` from when it was an experiment off by default: unset or true
