@@ -231,8 +231,8 @@ final class KeyboardLayoutTests: XCTestCase {
     }
 
     /// Joined, the wide screen's rows stand where Apple's do in Eli's screenshots (iOS 27.3), first
-    /// row at 441 pt, with the bar and without. Without it the keyboard's edge is Apple's too, at
-    /// 428 pt: iOS draws 7 pt of its own above Hex's view.
+    /// row at 441 pt, with the bar and without. Without it the keyboard's edge is 2 pt above
+    /// Apple's 428 pt, for high taps: iOS draws 7 pt of its own above Hex's view.
     func testTheJoinedUnfoldedDuoRowsAreApples() {
         for showsBar in [true, false] {
             let layout = KeyboardLayout(
@@ -247,7 +247,7 @@ final class KeyboardLayoutTests: XCTestCase {
             }
             XCTAssertEqual(75 + layout.key(.character("q"))!.frame.minX, 85, accuracy: 0.2)
             XCTAssertEqual(75 + layout.key(.character("p"))!.frame.maxX, 866, accuracy: 0.2)
-            if !showsBar { XCTAssertEqual(viewTop - 7, 428, accuracy: 0.5) }
+            if !showsBar { XCTAssertEqual(viewTop - 7, 426, accuracy: 0.5) }
         }
     }
 
@@ -579,17 +579,17 @@ final class KeyboardLayoutTests: XCTestCase {
     }
 
     /// Without a bar every key keeps its place above the keyboard's bottom and the keyboard is
-    /// shorter by the bar, down to Apple's room above row 1.
+    /// shorter by the bar, down to the room above row 1 (`KeyboardMetrics.topGapWithoutBar`).
     func testWithoutABarTheKeyboardIsShorterAndTheKeysStay() {
         for (width, orientation, posture, inset, top) in [
             (CGFloat(402), KeyboardOrientation.portrait, KeyboardPosture.phone, CGFloat(0), CGFloat(25)),
-            (874, .landscape, .phone, 0, 6), (452, .portrait, .cover, 7, 8), (655, .portrait, .unfoldedTall, 7, 8),
-            (801, .portrait, .unfoldedWide, 75, 6),
+            (874, .landscape, .phone, 0, 14), (452, .portrait, .cover, 7, 16), (528, .landscape, .cover, 75, 8),
+            (655, .portrait, .unfoldedTall, 7, 8), (801, .portrait, .unfoldedWide, 75, 8),
         ] {
             let bar = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset)
             let none = KeyboardLayout(width: width, orientation: orientation, posture: posture, windowInset: inset, showsBar: false)
             let shorter = bar.totalHeight - none.totalHeight
-            XCTAssertGreaterThan(shorter, 25, describe(none))
+            XCTAssertGreaterThan(shorter, 20, describe(none))
             XCTAssertEqual(none.key(.character("q"))!.frame.minY, top, accuracy: 0.001, describe(none))
             for (a, b) in zip(bar.keys, none.keys) {
                 XCTAssertEqual(a.kind, b.kind)

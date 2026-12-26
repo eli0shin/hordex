@@ -101,10 +101,11 @@ final class KeyboardDuoCoverTests: XCTestCase {
                 }
             }
         }
-        // Apple's row 1 starts 13 pt below its keyboard's edge, 7 pt of which iOS draws.
+        // Apple's row 1 starts 13 pt below its keyboard's edge, 7 pt of which iOS draws. Hex's has
+        // 2 pt more, for high taps.
         let noBar = KeyboardLayout(width: 528, orientation: .landscape, showsGlobe: true, posture: .cover, windowInset: 75, showsBar: false)
-        XCTAssertEqual(noBar.key(.character("q"))!.frame.minY, 6, accuracy: 0.001)
-        XCTAssertEqual(450 - noBar.totalHeight - 7, 277, accuracy: 0.4)
+        XCTAssertEqual(noBar.key(.character("q"))!.frame.minY, 8, accuracy: 0.001)
+        XCTAssertEqual(450 - noBar.totalHeight - 7, 275, accuracy: 0.4)
     }
 
     private func turnedPad(

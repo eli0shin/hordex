@@ -460,16 +460,19 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         return numberRow && pad == nil ? rows.withNumberRow() : rows
     }
 
-    /// How far Apple's row 1 starts below its keyboard's edge in a field with no bar (iOS 27.3,
-    /// iPhone 18 Pro and Duo): 25 pt upright, 6 pt turned, and 13 pt in the Duo's platter either
-    /// way up, some of which iOS draws above a third-party keyboard's view: 5 pt upright and 7 pt
-    /// turned (Eli's screenshots of both keyboards).
+    /// The room above row 1 in a field with no bar: Apple's (iOS 27.3), or as far above its keycaps
+    /// as row 1 takes taps under a bar while you type (`FullKeyboardEngine.takesStripTouch`: the gap
+    /// under the bar and the bar's bottom 8 pt), whichever is more. iOS never delivers a tap above a
+    /// third-party keyboard's view, so with less room high taps on the top row type nothing.
+    ///
+    /// Apple's is 25 pt on an upright iPhone and 6 turned, and 13 pt in the Duo's platter either way
+    /// up, of which iOS draws 5 pt upright and 7 pt turned above Hex's view.
     static func topGapWithoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> CGFloat {
-        if orientation == .landscape { return 6 }
+        if orientation == .landscape { return posture == .phone ? 14 : 8 }
         return switch posture {
         case .phone: 25
-        case .cover, .unfoldedTall: 8
-        case .unfoldedWide: 6
+        case .cover: 16
+        case .unfoldedTall, .unfoldedWide: 8
         }
     }
 
