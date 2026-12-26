@@ -69,9 +69,9 @@ private let replayDefaultGestureGap: TimeInterval = 0.5
 /// leaves its key by a swipe's pitch is a tap, and the keyboard types its letter), the swipe
 /// attempts this keyboard missed (`not-swipes`), the gestures that began off the letter keys
 /// (`skipped`), the touches moved forward to the previous lift (`clamped`), and the decoder's
-/// own median and p90 milliseconds. Taps also report `read-as-swipes`, the
-/// recorded taps the plane promoted to swipes: always 0 in Hordex, where tap mode runs without
-/// Swipe typing, as the keyboard does. `taps` and
+/// own median and p90 milliseconds. Taps also report `read-as-swipes`: tap mode keeps Swipe
+/// typing attached as the keyboard runs it, so a recorded tap whose samples drift can be
+/// promoted to a swipe, and this counts the recorded taps the plane took that way. `taps` and
 /// `taps-right` count in-dictionary words only; `not-swipes`, `skipped` and `clamped` count
 /// every recorded touch, in the dictionary or not, and `read-as-swipes` also counts every
 /// delivered tap, whatever its word. A swipe's words compare by letters only, because a
@@ -280,7 +280,7 @@ final class TypingReplayTests: XCTestCase {
                         "\(group.source) \(sentence.session): \(sentence.words.count) words but \(sentence.gestures.count) gestures"
                     )
                 }
-                let (target, engine, plane) = try makeKeyboard(swipes: true)
+                let (target, engine, plane) = try makeKeyboard()
                 guard plane.swipe != nil else { throw ReplayError.missingSwipeModel }
                 let grid = try TypingReplayGrid(keys: engine.swipeKeys)
                 report.sentences += 1
@@ -475,7 +475,8 @@ final class TypingReplayTests: XCTestCase {
                         plane.moved(id: index + 1, sample: TypingLogTouchSample(point: sample.point, timestamp: sample.time))
                     }
                     setNow(lift.time)
-                    // Never in Hordex: tap mode runs without Swipe typing, as the keyboard does.
+                    // Tap mode keeps Swipe typing attached, as the keyboard runs it: a recorded
+                    // tap whose samples drift can be promoted before its lift.
                     if plane.swipe?.owns(index + 1) ?? false {
                         report.readAsSwipes += 1
                     }
@@ -523,7 +524,7 @@ final class TypingReplayTests: XCTestCase {
     /// A 390 pt English keyboard set up as `FullKeyboardView` sets one up: Autocorrect and
     /// Auto-capitalization from the switches, the typing model for the letter odds and, while
     /// Spatial autocorrect is on, its decoder (`FullKeyboardView.syncSpatialAutocorrect`), and
-    /// with `swipes`, Hex's Swipe typing, which Hordex never turns on. The
+    /// Swipe typing's model while the switch is on (`FullKeyboardView.syncSwipeTyping`). The
     /// field keeps `FixtureTextTarget`'s own default, `.sentences`
     /// (FullKeyboardSnapshotStage.swift:583): the people who recorded these sentences typed
     /// them into ordinary fields, which capitalise sentence starts, and the report compares
@@ -531,7 +532,7 @@ final class TypingReplayTests: XCTestCase {
     /// `FullKeyboardView.syncSettings` supplies: each sentence starts on a fresh engine, so it
     /// has no fixes or adaptive key centres of its own to apply, and the replay keeps their
     /// shared stores from carrying one sentence's learning into the next.
-    private func makeKeyboard(swipes: Bool = false) throws -> (FixtureTextTarget, FullKeyboardEngine, KeyboardKeyPlaneView) {
+    private func makeKeyboard() throws -> (FixtureTextTarget, FullKeyboardEngine, KeyboardKeyPlaneView) {
         let target = FixtureTextTarget()
         let engine = FullKeyboardEngine(
             suggestionExecution: .immediate,
@@ -554,7 +555,7 @@ final class TypingReplayTests: XCTestCase {
             }
         }
         let plane = KeyboardKeyPlaneView(engine: engine)
-        if swipes, settings.swipesIn(engine.language) {
+        if settings.swipeTyping, settings.swipesIn(engine.language) {
             plane.swipe = SwipeTyping(engine: engine, model: words)
             // SwipeTyping's clock runs from the recorded time plus the real time since the
             // last sample: preview throttling sees the recorded gaps, and its own

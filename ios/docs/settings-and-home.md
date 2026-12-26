@@ -60,7 +60,7 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   Auto-start (Never, On switch by default, or Always) below it while the dictation bar is
   chosen, and Languages, Hex key and Number row (off by default) while Full is; under
   **Typing**, only while Full is chosen, Auto-capitalization, Autocorrect (with Spatial
-  autocorrect below it while it's on), Suggest swear words and Vocabulary (Hex's
+  autocorrect below it while it's on), Swipe typing, Suggest swear words and Vocabulary (Hex's
   custom vocabulary list, how many words it holds); under **Feedback**, Key pop-ups (Full
   only), Animate suggestions (Full only; off, the strip's words fade rather than spring into
   place), Haptics (the dictation bar uses it too; Strength below it while it's on: Light, the
@@ -77,7 +77,7 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   empty appending nothing; on, every normal dictation in the app and in the keyboard ends with
   it on a line of its own, and one it already ends with is not added twice);
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
-  Korean keyboard (두벌식) and German spatial autocorrect
+  Korean keyboard (두벌식), Swipe typing in more languages (on until turned off) and German spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
   layout**: Tools in the bar, Comma and period keys, Punctuation on the period key, Dvorak
   punctuation keys, Quick accents, ABC under the
@@ -89,11 +89,11 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   with "Needs an iPhone with 6 GB of memory", where it can't run), Adaptive touch (on until
   turned off; below it while it is on, its status, Shift key targets — on until turned off —
   and Reset touch learning), Two-thumb selection, Trackpad haptics (on until turned off),
-  Steadier key haptics (on until turned off), Hide word
-  suggestions, Emoji shortcodes and Learn each language separately. Five Labs switches are on
+  Steadier key haptics (on until turned off), Delete swiped words letter by letter, Hide word
+  suggestions, Emoji shortcodes and Learn each language separately. Six Labs switches are on
   until turned off for new/unset users while preserving any explicit stored off choice:
-  Adaptive touch, Shift key targets, Smart context autocorrect, Trackpad
-  haptics, and Steadier key haptics.
+  Adaptive touch, Shift key targets, Smart context autocorrect, Swipe typing in more
+  languages, Trackpad haptics, and Steadier key haptics.
   Last, **Send feedback**, for testers to say how an experiment went (only with a report key).
 
 Simulator scenes: `--snap-state settings-home` (ready), `settings-whats-new` (Home with What's new open), `setup` (keyboard
@@ -106,7 +106,7 @@ dictation and no keyboard limit, so nothing downloads),
 Dictation › Model with that model picked and its download in that state; waiting wants
 `--simulate-cellular`, which makes Hex read the connection as off Wi-Fi). Each settings scene writes
 its page's switches to the App Group: off by default, on with `-on`; switches that are
-on by default (Spatial autocorrect, Emoji key, Emoji suggestions) stay on,
+on by default (Spatial autocorrect, Swipe typing, Emoji key, Emoji suggestions) stay on,
 except the default-on Labs switches, written off without `-on` so Labs renders as before.
 `-end` starts the page scrolled to the bottom. `settings-privacy-confirm`
 opens Record typing logs' consent dialog. `--experiment-keyboard-themes` turns

@@ -52,6 +52,7 @@ struct FullKeyboardSettings {
     /// Simulator scenes pass `--keyboard-theme <automatic|black|white|navy|forest|ember>` for
     /// the full keyboard's theme (with the experiment on).
     static let keyboardThemeLaunchArgument = "--keyboard-theme"
+    static let swipeLaunchArgument = "--experiment-swipe"
     static let twoThumbSelectionLaunchArgument = "--experiment-two-thumb-selection"
     static let trackpadHapticsLaunchArgument = "--experiment-trackpad-haptics"
     static let coreHapticsKeyTicksLaunchArgument = "--experiment-core-haptics-key-ticks"
@@ -113,6 +114,7 @@ struct FullKeyboardSettings {
         static let emojiLettersUnderEmojiKey = "experiments.emojiLettersUnderEmojiKey"
         static let keyboardThemes = "experiments.keyboardThemes"
         static let keyboardTheme = "settings.keyboardTheme"
+        static let swipeTyping = "experiments.swipeTyping"
         static let swipeMoreLanguages = "experiments.swipeMoreLanguages"
         static let swipeDeleteLetterByLetter = "experiments.swipeDeleteLetterByLetter"
         static let twoThumbSelection = "experiments.twoThumbSelection"
@@ -369,10 +371,15 @@ struct FullKeyboardSettings {
         nonmutating set { defaults?.set(newValue, forKey: Key.hideWordSuggestions) }
     }
 
-    /// Hordex has no swipe typing: always off, whatever Hex's `experiments.swipeTyping` holds on
-    /// the device. Hex's `SwipeTyping` and its settings below stay in the code, unused, so Hex's
-    /// updates still merge.
-    var swipeTyping: Bool { false }
+    /// Settings › Keyboard › Swipe typing: slide through a word's letters to type it, on the
+    /// English and Spanish layouts (`SwipeTyping`), and with Swipe typing in more languages on
+    /// also every layout with a typing model (`swipesIn(_:)`). On by default. Stored as
+    /// `experiments.swipeTyping`, from when it was an experiment (off by default): unset or
+    /// true is on and false off, so testers who turned it off keep it off.
+    var swipeTyping: Bool {
+        get { defaults?.object(forKey: Key.swipeTyping) as? Bool ?? true }
+        nonmutating set { defaults?.set(newValue, forKey: Key.swipeTyping) }
+    }
 
     /// Settings › Labs › Swipe typing in more languages: a swipe reads the layout
     /// language's own word list wherever one is bundled, not only on English and Spanish (see
@@ -560,8 +567,8 @@ struct FullKeyboardSettings {
     }
 
     /// Simulator scenes pass `--experiment-full-keyboard` or `--keyboard full|dictation-bar`
-    /// to pick the keyboard, `--experiment-emoji` to turn Emoji on (on by
-    /// default; the argument overrides a stored off),
+    /// to pick the keyboard, `--experiment-emoji` to turn Emoji on, `--experiment-swipe` for
+    /// Swipe typing (both on by default; the arguments override a stored off),
     /// `--experiment-emoji-letters` for ABC under the emoji key,
     /// `--experiment-keyboard-themes` for Key colors and `--keyboard-theme <raw>` for
     /// the theme it draws,
@@ -630,6 +637,9 @@ struct FullKeyboardSettings {
         if let index = arguments.firstIndex(of: Self.keyboardThemeLaunchArgument), index + 1 < arguments.count,
            let theme = KeyboardTheme(rawValue: arguments[index + 1]) {
             keyboardTheme = theme
+        }
+        if arguments.contains(Self.swipeLaunchArgument) {
+            swipeTyping = true
         }
         if arguments.contains(Self.twoThumbSelectionLaunchArgument) {
             twoThumbSelection = true
