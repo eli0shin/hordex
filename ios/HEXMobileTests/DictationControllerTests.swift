@@ -1944,18 +1944,20 @@ final class DictationControllerTests: XCTestCase {
             },
             autoPrepareOnInit: false
         )
+        // However long a busy machine takes, the preparation ends by itself, never by its watch.
+        controller.preparationLimits = (.seconds(3_600), .seconds(3_600))
         controller.appMovedToBackground()
         controller.prepareModel()
-        try await settle()
+        await controller.preparationTask?.value
         guard case .failed = controller.phase else { return XCTFail("\(controller.phase)") }
 
         controller.appBecameActive()
-        try await settle()
+        await controller.preparationTask?.value
         XCTAssertEqual(controller.phase, .ready)
         XCTAssertEqual(made, 2)
 
         controller.appBecameActive()
-        try await settle()
+        await controller.preparationTask?.value
         XCTAssertEqual(made, 2, "once")
     }
 
