@@ -191,6 +191,10 @@ nonisolated enum KeyboardPosture: Equatable, Sendable {
     /// on the cover screen, against 18.67 before q.
     var appleTrailingKeyInset: CGFloat? { self == .cover ? 16 : appleKeyInset }
 
+    /// Apple's keyboard on the Duo folded and turned: q starts 80 pt in from the 678 pt screen's
+    /// side and p ends 80 pt from the other.
+    static let appleTurnedCoverInset: CGFloat = 80
+
     /// Apple's joined keyboard on the Duo unfolded and held upright: q starts 82.33 pt in from the
     /// screen's side and p ends 85.33 pt from the other.
     static let appleJoinedInsets: (leading: CGFloat, trailing: CGFloat) = (82.33, 85.33)
@@ -212,13 +216,14 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     var bottomRowTrim: CGFloat = 0
     /// Row 4 on the letter columns, as Apple's is turned and on the Duo folded: the page key,
     /// the globe and emoji on row 1's columns from q (`bottomRowLeadColumn`), space after them,
-    /// and return from this many letter pitches in (8, o's column, turned; 8.5, row 2's l
-    /// column, on the Duo, where Apple's dictation key sits on m before it). nil: the iPhone's
-    /// portrait row.
+    /// and return from this many letter pitches in (8, o's column, on a turned iPhone; 8.5, row
+    /// 2's l column, on the Duo folded, where Apple's dictation key sits on m before it). nil: the
+    /// iPhone's portrait row.
     var bottomRowReturnColumn: CGFloat?
     /// How many of row 1's columns row 4's first key takes from its edge without a globe key,
-    /// where `bottomRowReturnColumn` places that row: 1.5 on the Duo folded, where Apple's emoji
-    /// key then stands on z. With the globe, and turned, the keys are one letter wide each.
+    /// where `bottomRowReturnColumn` places that row: 1.5 on the Duo folded, either way up,
+    /// where Apple's emoji key then stands on z. With the globe, and on a turned iPhone, the keys
+    /// are one letter wide each.
     var bottomRowLeadColumn: CGFloat?
     /// Row 4 on the Duo unfolded, whose keys stand on no letter column: how wide Apple's 123,
     /// globe, emoji and dictation keys are, and its return key. nil elsewhere.
@@ -441,8 +446,9 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     }
 
     /// How far Apple's row 1 starts below its keyboard's edge in a field with no bar (iOS 27.3,
-    /// iPhone 18 Pro and Duo): 25 pt upright, 6 pt turned, and 13 pt in the Duo's platter, 5 pt of
-    /// which iOS draws above a third-party keyboard's view (Eli's screenshots of both keyboards).
+    /// iPhone 18 Pro and Duo): 25 pt upright, 6 pt turned, and 13 pt in the Duo's platter either
+    /// way up, some of which iOS draws above a third-party keyboard's view: 5 pt upright (Eli's
+    /// screenshots of both keyboards) and 7 pt folded and turned (the simulator).
     static func topGapWithoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> CGFloat {
         if orientation == .landscape { return 6 }
         return posture == .phone ? 25 : 8
@@ -520,6 +526,9 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         // one, 41.4 pt keycaps). The 4 pt a row Hex drew short there left its keys above Apple's
         // and its keyboard 17 pt shorter, the issue's "shorter, and the rows spaced slightly
         // closer together".
+        // Folded and turned, Eli's screenshots of Apple's keyboard (iOS 27.3) have rows at 286,
+        // 328.3, 370.7 and 412.7 pt on the 466 pt-tall screen, 33.3 pt keycaps 7 pt apart.
+        let coverTurned = posture == .cover && orientation == .landscape
         var keyHeight = base.keyHeight
         var rowGap = base.rowGap
         var gap = base.gap
@@ -539,6 +548,10 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             case .phone:
                 break
             }
+        } else if coverTurned {
+            keyHeight = 33.3
+            rowGap = 8.9
+            gap = 7
         }
         // Joined on the Duo unfolded upright, the keys stand where Apple's joined ones do. The split
         // keyboard's 86 pt are measured from the screen's edge and include the platter's 75 pt
@@ -546,7 +559,9 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         let joinedWide = posture == .unfoldedWide && joinsUnfoldedKeyboard
         let side: CGFloat
         var trailingSide: CGFloat?
-        if orientation == .landscape {
+        if coverTurned {
+            side = max(0, KeyboardPosture.appleTurnedCoverInset - windowInset)
+        } else if orientation == .landscape {
             side = base.side
         } else {
             let leading = joinedWide ? KeyboardPosture.appleJoinedInsets.leading : posture.appleKeyInset ?? base.side
@@ -557,10 +572,10 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
         // Measured folded and upright only; unfolded, and folded in landscape, the strip is still
         // Apple's whole bar right on the keys. Folded and upright (iOS 27.2 simulator, beside
         // Apple's keyboard) Apple's keycaps round 9.8 pt. Where Apple's row 4 ends above the bottom of
-        // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded, 3.3 pt on the
+        // Hex's view, from Eli's screenshots on a Duo (iOS 27.3): 4 pt folded either way up, 3.3 pt on the
         // screen taller than wide and 8 pt on the wide one joined; split, 4 pt (#3683's).
         let coverPortrait = posture == .cover && orientation == .portrait
-        let keysBottom = coverPortrait
+        let keysBottom = posture == .cover
             ? 4
             : orientation == .portrait
                 ? (posture == .unfoldedTall ? 3.3 : joinedWide ? 8 : 4)
@@ -573,9 +588,9 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             keysTop: base.keysTop,
             keysBottom: keysBottom,
             cornerRadius: coverPortrait ? 9.8 : base.cornerRadius,
-            bottomRowReturnColumn: coverPortrait ? 8.5 : base.bottomRowReturnColumn,
-            bottomRowLeadColumn: coverPortrait ? 1.5 : base.bottomRowLeadColumn,
-            modifierLetterRatio: base.modifierLetterRatio
+            bottomRowReturnColumn: posture == .cover ? 8.5 : base.bottomRowReturnColumn,
+            bottomRowLeadColumn: posture == .cover ? 1.5 : base.bottomRowLeadColumn,
+            modifierLetterRatio: coverTurned ? 1.348 : base.modifierLetterRatio
         )
         duo.trailingSide = trailingSide
         if orientation == .portrait, posture == .unfoldedTall {
