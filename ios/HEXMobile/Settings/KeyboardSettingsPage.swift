@@ -118,20 +118,9 @@ struct KeyboardSettingsPage: View {
     }
 
     /// The detail of a row that needs Full Access: none while it's on, and while it isn't, that
-    /// the row needs it (as Swipe typing says it needs the full keyboard).
+    /// the row needs it.
     private var fullAccessNeed: String? {
         fullAccessOn ? nil : String(localized: "Needs Full Access")
-    }
-
-    /// Swipe typing's detail: the layouts that swipe.
-    private var swipeLanguages: String {
-        _ = revision
-        let current = FullKeyboardSettings()
-        guard current.swipeMoreLanguages else { return String(localized: "English and Spanish only") }
-        guard current.spatialAutocorrect, current.germanSpatialAutocorrect else {
-            return String(localized: "English, Spanish, French and Polish")
-        }
-        return String(localized: "English, Spanish, French, Polish and German")
     }
 
     var body: some View {
@@ -228,7 +217,7 @@ struct KeyboardSettingsPage: View {
                 }
             }
 
-            // Typing: autocorrect, swipe, vocabulary.
+            // Typing: autocorrect, vocabulary.
             if fullKeyboard {
                 SettingsSectionHeader(title: "Typing")
 
@@ -255,14 +244,6 @@ struct KeyboardSettingsPage: View {
                             isOn: binding(\.spatialAutocorrect)
                         )
                     }
-
-                    SettingsDivider()
-
-                    SettingsToggleRow(
-                        title: String(localized: "Swipe typing"),
-                        detail: swipeLanguages,
-                        isOn: binding(\.swipeTyping)
-                    )
 
                     SettingsDivider()
 
