@@ -40,7 +40,12 @@ jobs:
         run: |
           number=$(ios/scripts/testflight-upload.py --build-number)
           echo "number=$number" >> "$GITHUB_OUTPUT"
-          [ -n "$number" ] || echo "::notice title=Nothing uploaded::TestFlight already has a build of a newer commit."
+          if [ -z "$number" ]; then
+            nothing="title=Nothing uploaded::TestFlight already has a build of a newer commit."
+            # Whoever started a run by hand or through the API asked for a build.
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "::error $nothing"; exit 1; fi
+            echo "::notice $nothing"
+          fi
       - name: Fetch the app
         if: steps.build.outputs.number != ''
         env:

@@ -25,9 +25,14 @@ What to know:
 
 - **Build number:** the commit's time, UTC, so builds sort in the order their commits merged. Once a
   newer commit's build is up, an older commit's job uploads nothing. That also happens when two merges
-  land close together and the later one is ready first; its build has both. To upload `dev`
-  again, run the workflow by hand on `dev`; the number gets `.1`, `.2` and so on. The version stays at
+  land close together and the later one is ready first; its build has both. The version stays at
   `MARKETING_VERSION`.
+- **The same build again:** TestFlight's builds expire after 90 days. To upload `dev` again, start the
+  **iPhone app** workflow on `dev`; the number gets `.1`, `.2` and so on. It takes no inputs and needs
+  nothing left from earlier runs: once the app a pull request built is gone, it builds and tests it
+  again. A run started this way fails when it uploads nothing. Through GitHub's API it is
+  `POST /repos/eli0shin/hordex/actions/workflows/ios.yml/dispatches` with `{"ref": "dev"}`, and the
+  token needs this repository's **Actions** permission, read and write.
 - **Internal only:** builds are marked for internal testing, so they can't go to external testers or
   the App Store.
 - **Parts made on a Mac:** `mac-made/` holds what only Apple's tools can make: the compiled shader, the
