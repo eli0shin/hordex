@@ -77,7 +77,9 @@ and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`; on an iPa
 bar). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
 `/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
 joined to a mark prose doesn't join to one ("$path", "foo(bar"), camelCase, and names autocorrect reads as
-slips ("npm", "tmux"; `codeWords`). Everywhere else those are corrected as before.
+slips ("npm", "tmux"; `codeWords`). Where the prompt has the bar, a correction of code is offered
+there but not highlighted, and tapping the code as typed teaches nothing. Everywhere else those are
+corrected as before.
 
 Without a bar there is no Undo dictation and no Paste (nor Paste dictation or Clipboard history).
 Notices (why dictation can't start, the Full Access hint, a stopped dictation with its Paste) are a

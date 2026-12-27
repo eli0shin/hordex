@@ -36,6 +36,16 @@ extension FullKeyboardEngine {
         return Self.codeWords.contains(word.lowercased())
     }
 
+    /// `suggestions` for the bar, where Pi's prompt keeps one (an iPad, Tools in the bar): after
+    /// code a correction is only offered, not highlighted, as space won't make it.
+    func offeringCode(_ suggestions: [KeyboardSuggestion], before: String?) -> [KeyboardSuggestion] {
+        guard suggestions.contains(where: \.willAutoReplace), endsInCode(before) else { return suggestions }
+        return suggestions.map {
+            guard $0.willAutoReplace else { return $0 }
+            return KeyboardSuggestion(displayText: $0.displayText, replacement: $0.replacement, kind: .primary(autoReplace: false))
+        }
+    }
+
     /// Commands, tools and names in code that autocorrect would read as slips ("npm" became "nom",
     /// "tmux" "tux"). None is a likely slip for an English word. Any other becomes one of your
     /// words once you take its correction back.

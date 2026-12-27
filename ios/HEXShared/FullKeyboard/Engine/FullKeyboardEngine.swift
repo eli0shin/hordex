@@ -465,10 +465,11 @@ final class FullKeyboardEngine {
         if !neuralReady && suggestionWorker.execution != .immediate {
             let tail = stripState.carriedTail(
                 before: before, token: token, current: suggestions,
-                layoutRevision: layoutRevision, language: autocorrect.language, display: displayed
+                layoutRevision: layoutRevision, language: autocorrect.language,
+                display: { [self] in offeringCode(displayed($0), before: before) }
             )
             let literal = KeyboardSuggestion(displayText: "“\(token)”", replacement: token, kind: .keepLiteral)
-            publishSuggestions(displayed(offeringRevert([literal] + tail)))
+            publishSuggestions(offeringCode(displayed(offeringRevert([literal] + tail)), before: before))
         }
         let needsMass = prefix != nil && continuationCache?.prefix != prefix
         suggestionWorker.submit({
@@ -493,10 +494,10 @@ final class FullKeyboardEngine {
 
     private func finishSuggestions(before: String?, field: KeyboardFieldKind, type: UITextAutocorrectionType?, capitalizes: Bool) {
         stripState.recordFresh(before: before, layoutRevision: layoutRevision, language: autocorrect.language)
-        publishSuggestions(displayed(offeringRevert(autocorrect.suggestions(
+        publishSuggestions(offeringCode(displayed(offeringRevert(autocorrect.suggestions(
             beforeInput: before, field: field, autocorrectionType: type,
             predictionModel: letterOdds, capitalizesNext: capitalizes
-        ))))
+        ))), before: before))
     }
 
     private func publishSuggestions(_ next: [KeyboardSuggestion]) {
@@ -580,7 +581,8 @@ final class FullKeyboardEngine {
                     target.deleteBackward()
                 }
             }
-            if suggestion.kind == .keepLiteral {
+            // Code in Pi's prompt is never corrected, so there was nothing to turn down.
+            if suggestion.kind == .keepLiteral, !endsInCode(before) {
                 autocorrect.suppressAndKeep(token)
             }
         }
