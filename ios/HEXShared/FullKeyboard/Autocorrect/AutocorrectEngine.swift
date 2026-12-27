@@ -84,7 +84,7 @@ final class AutocorrectEngine {
     private(set) var lexiconTerms: [String] = []
     private var systemLexiconTerms: [String] = []
     private(set) var vocabulary: [String] = []
-    private(set) var suppressedInSession: Set<String> = []
+    var suppressedInSession: Set<String> = []
     /// Learn how I type: typos you fixed the same way twice, words you explicitly turned down, and
     /// single-word dictation fixes.
     private(set) var learning = TypingLearning()

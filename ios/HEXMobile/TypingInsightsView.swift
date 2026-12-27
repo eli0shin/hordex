@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// What Learn how I type has gathered so far, with a way to edit individual word fixes or erase all of it.
+/// What Learn how I type has gathered so far, with a way to edit individual word fixes, remove
+/// individual learned words, or erase all of it.
 struct TypingInsightsView: View {
-    private static let collapsedFixLimit = 5
+    private static let collapsedLimit = 5
 
     @State private var snapshot = TypingJournalSnapshot()
     @State private var disabledFixes: Set<String> = []
     @State private var showingAllFixes = false
+    @State private var learnedWords: [String] = []
+    @State private var showingAllWords = false
     @State private var editingFix: TypingJournalFix?
     @State private var confirmingDelete = false
 
@@ -44,25 +47,19 @@ struct TypingInsightsView: View {
 
             if !allTypingFixes.isEmpty {
                 section("Words you fix most") {
-                    ForEach(visibleTypingFixes) { fix in
+                    ForEach(visible(allTypingFixes, all: showingAllFixes)) { fix in
                         typingFixRow(fix)
                     }
-                    if allTypingFixes.count > Self.collapsedFixLimit {
-                        Button {
-                            showingAllFixes.toggle()
-                        } label: {
-                            Text(
-                                showingAllFixes
-                                    ? String(localized: "Show fewer")
-                                    : String(localized: "Show all (\(allTypingFixes.count))")
-                            )
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(HexTheme.textMuted)
-                            .padding(.vertical, 2)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                    showAllButton(count: allTypingFixes.count, isOn: $showingAllFixes)
+                }
+            }
+
+            if !learnedWords.isEmpty {
+                section("Learned words") {
+                    ForEach(visible(learnedWords, all: showingAllWords), id: \.self) { word in
+                        learnedWordRow(word)
                     }
+                    showAllButton(count: learnedWords.count, isOn: $showingAllWords)
                 }
             }
 
@@ -80,7 +77,7 @@ struct TypingInsightsView: View {
                 Text("Delete what Hex learned")
                     .font(.subheadline.weight(.medium))
             }
-            .disabled(snapshot.isEmpty && disabledFixes.isEmpty)
+            .disabled(snapshot.isEmpty && disabledFixes.isEmpty && learnedWords.isEmpty)
             .confirmationDialog("Delete what Hex learned?", isPresented: $confirmingDelete) {
                 Button("Delete", role: .destructive) {
                     TypingJournal.delete()
@@ -111,7 +108,7 @@ struct TypingInsightsView: View {
     }
 
     private var summary: String {
-        if snapshot.isEmpty {
+        if snapshot.isEmpty && learnedWords.isEmpty {
             return String(localized: "Nothing learned yet")
         }
         let taps = snapshot.tapCount
@@ -158,11 +155,8 @@ struct TypingInsightsView: View {
         snapshot.typingFixes
     }
 
-    private var visibleTypingFixes: [TypingJournalFix] {
-        if showingAllFixes || allTypingFixes.count <= Self.collapsedFixLimit {
-            return allTypingFixes
-        }
-        return Array(allTypingFixes.prefix(Self.collapsedFixLimit))
+    private func visible<Item>(_ items: [Item], all: Bool) -> [Item] {
+        all ? items : Array(items.prefix(Self.collapsedLimit))
     }
 
     private var missedKeys: [(key: String, direction: String)] {
@@ -199,8 +193,12 @@ struct TypingInsightsView: View {
             .containerURL(forSecurityApplicationGroupIdentifier: KeyboardBridge.appGroup)?
             .appendingPathComponent(TypingJournal.fileName))
         disabledFixes = TypingJournalSettings().disabledDictationFixes
-        if snapshot.typingFixes.count <= Self.collapsedFixLimit {
+        learnedWords = TypingJournalSettings().learnedWords
+        if snapshot.typingFixes.count <= Self.collapsedLimit {
             showingAllFixes = false
+        }
+        if learnedWords.count <= Self.collapsedLimit {
+            showingAllWords = false
         }
     }
 
@@ -247,20 +245,58 @@ struct TypingInsightsView: View {
             .accessibilityLabel(String(localized: "Edit \(fix.label)"))
             .accessibilityValue("\(fix.count)×")
 
-            Button {
+            removeButton(fix.label) {
                 TypingJournal.removeTypingFix(typed: fix.typed, final: fix.final)
-                reload()
+            }
+        }
+    }
+
+    private func learnedWordRow(_ word: String) -> some View {
+        HStack(spacing: 8) {
+            Text(verbatim: word)
+                .font(.subheadline)
+                .foregroundStyle(HexTheme.textBase)
+            Spacer(minLength: 8)
+            removeButton(word) {
+                TypingJournal.removeLearnedWord(word)
+            }
+        }
+    }
+
+    private func removeButton(_ label: String, remove: @escaping () -> Void) -> some View {
+        Button {
+            remove()
+            reload()
+        } label: {
+            Image(systemName: "xmark")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(HexTheme.textMuted)
+                .frame(width: 22, height: 22)
+                .background(HexTheme.layer02, in: Circle())
+                .frame(width: 30, height: 30, alignment: .trailing)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "Remove \(label)"))
+    }
+
+    @ViewBuilder
+    private func showAllButton(count: Int, isOn: Binding<Bool>) -> some View {
+        if count > Self.collapsedLimit {
+            Button {
+                isOn.wrappedValue.toggle()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(HexTheme.textMuted)
-                    .frame(width: 22, height: 22)
-                    .background(HexTheme.layer02, in: Circle())
-                    .frame(width: 30, height: 30, alignment: .trailing)
-                    .contentShape(Rectangle())
+                Text(
+                    isOn.wrappedValue
+                        ? String(localized: "Show fewer")
+                        : String(localized: "Show all (\(count))")
+                )
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(HexTheme.textMuted)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Remove \(fix.label)"))
         }
     }
 }

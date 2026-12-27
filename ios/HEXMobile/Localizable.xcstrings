@@ -3871,6 +3871,16 @@
         }
       }
     },
+    "Learned words" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学到的词语"
+          }
+        }
+      }
+    },
     "Words you fix most" : {
       "localizations" : {
         "zh-Hans" : {

@@ -241,10 +241,8 @@ nonisolated struct TypingLearning: Equatable, Sendable {
         }
 
         var rejections: [String: Int] = [:]
-        for correction in corrections where correction.kind == .undone || correction.kind == .keptTyped {
-            let final = correction.final.lowercased()
-            if let key = apostropheKey(final), apostropheKey(correction.typed) == key { continue }
-            rejections[final, default: 0] += 1
+        for word in corrections.compactMap(\.rejectedWord) {
+            rejections[word, default: 0] += 1
         }
         let rejected = Set(rejections.filter { $0.key.count >= 3 || $0.value >= minimumCount }.keys)
 
@@ -342,5 +340,14 @@ extension TypingJournalCorrection {
     /// rejections and non-slip retypes) under Words you fix most.
     var isTypingFix: Bool {
         kind != .undone && kind != .keptTyped && teaches
+    }
+
+    /// The word this correction turned an autocorrection down for, lowercased. Nil for a fix, and
+    /// between "its" and "it's", which only leans the choice (`TypingLearning.apostropheLeans`).
+    var rejectedWord: String? {
+        guard kind == .undone || kind == .keptTyped else { return nil }
+        let word = final.lowercased()
+        if let key = TypingLearning.apostropheKey(word), TypingLearning.apostropheKey(typed) == key { return nil }
+        return word
     }
 }

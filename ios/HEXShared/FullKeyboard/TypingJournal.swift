@@ -17,6 +17,7 @@ struct TypingJournalSettings {
         static let disabledDictationFixes = "typingJournal.disabledDictationFixes"
         static let erasedAt = "typingJournal.erasedAt"
         static let editedAt = "typingJournal.editedAt"
+        static let wordsRemovedAt = "typingJournal.wordsRemovedAt"
     }
 
     private let defaults: UserDefaults?
@@ -46,6 +47,17 @@ struct TypingJournalSettings {
         nonmutating set { defaults?.set(newValue.sorted(), forKey: Key.disabledDictationFixes) }
     }
 
+    /// The words Typing insights lists: those of the list in use, or of every language's.
+    @MainActor
+    var learnedWords: [String] {
+        LearnedWordsStore.allWords(in: defaults, everyLanguage: learnsPerLanguage)
+    }
+
+    @MainActor
+    fileprivate func removeLearnedWord(_ word: String) {
+        LearnedWordsStore.remove(word, from: defaults)
+    }
+
     /// The words autocorrect learned to leave alone (`LearnedWordsStore`), the shared list
     /// and every language's own.
     func eraseLearnedWords() {
@@ -67,6 +79,13 @@ struct TypingJournalSettings {
     var editedAt: TimeInterval {
         get { defaults?.double(forKey: Key.editedAt) ?? 0 }
         nonmutating set { defaults?.set(newValue, forKey: Key.editedAt) }
+    }
+
+    /// When Typing insights last removed a learned word (`LearnedWordsStore.remove`), so another
+    /// process reloads its list from the stored one before using or writing it.
+    var wordsRemovedAt: TimeInterval {
+        get { defaults?.double(forKey: Key.wordsRemovedAt) ?? 0 }
+        nonmutating set { defaults?.set(newValue, forKey: Key.wordsRemovedAt) }
     }
 }
 
@@ -267,16 +286,40 @@ final class TypingJournal {
         ),
         settings: TypingJournalSettings = TypingJournalSettings()
     ) {
-        guard !typed.isEmpty, !final.isEmpty, let url = directory?.appendingPathComponent(fileName) else { return }
+        guard !typed.isEmpty, !final.isEmpty else { return }
+        removeCorrections(in: directory, settings: settings) {
+            $0.isTypingFix && $0.typed == typed && $0.final == final
+        }
+    }
+
+    /// Forgets one learned word, so it is corrected again as if it had never been learned: takes
+    /// it out of every learned words list, and removes the autocorrections turned down for it
+    /// from the journal, which alone keep a word uncorrected (`TypingLearning.rejected`).
+    static func removeLearnedWord(
+        _ word: String,
+        in directory: URL? = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: KeyboardBridge.appGroup
+        ),
+        settings: TypingJournalSettings = TypingJournalSettings()
+    ) {
+        settings.removeLearnedWord(word)
+        let key = word.lowercased()
+        removeCorrections(in: directory, settings: settings) { $0.rejectedWord == key }
+    }
+
+    private static func removeCorrections(
+        in directory: URL?,
+        settings: TypingJournalSettings,
+        where matches: (TypingJournalCorrection) -> Bool
+    ) {
+        guard let url = directory?.appendingPathComponent(fileName) else { return }
         if let shared, shared.url == url {
             shared.flush()
         }
         let changed = writeQueue.sync { () -> Bool in
             var snapshot = load(from: url)
             let before = snapshot.corrections.count
-            snapshot.corrections.removeAll {
-                $0.isTypingFix && $0.typed == typed && $0.final == final
-            }
+            snapshot.corrections.removeAll(where: matches)
             guard snapshot.corrections.count != before else { return false }
             return writeSnapshot(snapshot, to: url) != nil
         }
