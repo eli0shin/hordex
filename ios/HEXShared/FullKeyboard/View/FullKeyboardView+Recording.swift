@@ -18,9 +18,7 @@ extension FullKeyboardView {
         let travels = animated && !StripMotion.reduced && engine.layout.key(.hex).map { $0.row < 0 } == true
         // In the bottom row the panel leaves the bar to the suggestions, which carry on alone.
         let inKeys = engine.layout.recordingRow != nil
-        // An iPad keyboard docked since the dictation started has the bar it was in to bring back.
-        let leavesBar = inKeys && !recording && stripView.holdsStill
-        let covered: [UIView] = inKeys && !leavesBar ? [hexKey] : [stripView, hexKey]
+        let covered: [UIView] = inKeys ? [hexKey] : [stripView, hexKey]
         stripView.holdsStill = !inKeys && (recording || recordingPanel != nil)
         stripView.isDictating = inKeys && recording
         syncCoveredRows()
@@ -49,7 +47,7 @@ extension FullKeyboardView {
                 self.placeReveal(open: true, panel: panel)
             }, completion: { [weak self] _ in
                 // Masked away, the words would still take touches.
-                guard let self, self.showsRecording else { return }
+                guard let self, self.showsRecording, self.engine.layout.recordingRow == nil else { return }
                 self.stripView.isHidden = true
                 self.closeTools(animated: false)
             })
@@ -75,7 +73,6 @@ extension FullKeyboardView {
             guard travels else {
                 endReveal(panel)
                 closeTools(animated: false)
-                hexKey.transform = .identity
                 fade(in: covered, out: [panel], duration: animated ? StripMotion.reducedFade : 0, after: finish)
                 return
             }
@@ -99,6 +96,25 @@ extension FullKeyboardView {
                 self.hexKey.transform = .identity
             }
         }
+    }
+
+    /// An iPad keyboard docked or floated. A dictation moves between the bottom row and the bar at
+    /// once, as `setRecording` would have left it there, and the bar has what the field now gets.
+    func padPlacementChanged() {
+        if showsRecording, let panel = recordingPanel {
+            let inKeys = engine.layout.recordingRow != nil
+            endReveal(panel)
+            panel.setControls(shown: true)
+            panel.alpha = 1
+            hexKey.transform = .identity
+            closeTools(animated: false)
+            stripView.holdsStill = !inKeys
+            stripView.isDictating = inKeys
+            stripView.isHidden = !inKeys
+            // The words over the keys take the bar's place too.
+            stripView.alpha = inKeys && !livePreview.isShown ? 1 : 0
+        }
+        refreshStrip()
     }
 
     /// The Hex key a little smaller about its keycap's centre, as it leaves and returns.

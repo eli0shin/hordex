@@ -67,6 +67,8 @@ final class FullKeyboardView: UIView {
     private var subscriptions: Set<AnyCancellable> = []
     private var modelRefreshPending = false
     var showsRecording = false
+    /// The iPad keyboard last laid out: docked or floated since, the bar and a dictation move.
+    private var laidOutPad: KeyboardPadPlacement?
     /// The Hex key's last tap or hold started a dictation here (not by opening Hex).
     private var dictatingFromHexKey = false
     /// A finger on the bar where no word is: holding it dictates as holding the Hex key does.
@@ -771,6 +773,11 @@ final class FullKeyboardView: UIView {
         }
         engine.typingLog?.commitGeometry()
         syncSpatialAutocorrect()
+        // After the batch, whose layout this reads.
+        if engine.pad != laidOutPad {
+            laidOutPad = engine.pad
+            padPlacementChanged()
+        }
         let layout = engine.layout
 
         let content = CGRect(x: 0, y: lift, width: bounds.width, height: bounds.height - lift)

@@ -180,6 +180,7 @@ private final class GlobeKeycapView: UIView {
 final class LiveDictationPreviewHost {
     private weak var keyboard: FullKeyboardView?
     private var preview: LiveDictationPreviewView?
+    var isShown: Bool { preview != nil }
     private var subscription: AnyCancellable?
 
     /// The keys out and the words in as recording starts, and back as the dictation goes in, in
