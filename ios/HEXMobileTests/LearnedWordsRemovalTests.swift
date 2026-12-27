@@ -76,13 +76,11 @@ final class LearnedWordsRemovalTests: XCTestCase {
         now += 0.45
     }
 
-    /// Types "teh", takes the correction back, and finishes it: how Hex learns to leave it alone.
+    /// Types "teh" and taps it as typed over its correction: how Hex learns to leave it alone.
     private func keepTeh(on engine: FullKeyboardEngine) throws {
+        type("teh", on: engine)
+        engine.acceptSuggestion(try XCTUnwrap(engine.suggestions.first { $0.kind == .keepLiteral }))
         type("teh ", on: engine)
-        XCTAssertEqual(target.text, "the ")
-        tap(.delete, on: engine)
-        engine.acceptSuggestion(try XCTUnwrap(engine.suggestions.first { $0.kind == .revert }))
-        type(" teh ", on: engine)
         XCTAssertEqual(target.text, "teh teh ")
     }
 
@@ -215,7 +213,7 @@ final class LearnedWordsRemovalTests: XCTestCase {
         let journal = newJournal()
         journal.record(.undone, typed: "the", final: "Teh", language: "en")
         journal.record(.keptTyped, typed: "the", final: "teh", language: "fr")
-        journal.record(.undone, typed: "and", final: "adn", language: "en")
+        journal.record(.keptTyped, typed: "and", final: "adn", language: "en")
         journal.record(.autocorrected, typed: "teh", final: "the", language: "en")
         journal.record(.undone, typed: "it's", final: "its", language: "en")
         journal.flush()
@@ -246,16 +244,15 @@ final class LearnedWordsRemovalTests: XCTestCase {
 
     // MARK: - Words only the journal has
 
-    /// Hordex fixes "form" once "the" follows it. Taking that back puts "form" in no list, yet the
-    /// journal's record of it leaves "form" alone in every keyboard from then on.
+    /// A word tapped over its correction that no list has: the journal's record of it leaves it
+    /// alone in every keyboard from then on.
     func testAWordOnlyTheJournalHasIsListedAndCorrectedAgainOnceRemoved() throws {
         let journal = newJournal()
         let running = try contextKeyboard(journal: journal)
-        type("away form the ", on: running)
-        XCTAssertEqual(target.text, "away from the ")
-        tap(.delete, on: running)
-        XCTAssertEqual(target.text, "away form the ")
+        journal.record(.keptTyped, typed: "from", final: "form", language: "en")
         journal.flush()
+        type("away form the ", on: running)
+        XCTAssertEqual(target.text, "away form the ")
         XCTAssertEqual(LearnedWordsStore(defaults: defaults).words, [])
         XCTAssertEqual(listed, ["form"])
 
@@ -278,15 +275,13 @@ final class LearnedWordsRemovalTests: XCTestCase {
     func testAWordOnlyTheJournalHadIsCorrectedAgainWithLearnHowITypeOff() throws {
         let journal = newJournal()
         let engine = try contextKeyboard(journal: journal)
-        type("away form the ", on: engine)
-        tap(.delete, on: engine)
-        XCTAssertEqual(target.text, "away form the ")
+        journal.record(.keptTyped, typed: "from", final: "form", language: "en")
         journal.flush()
+        engine.autocorrect.suppressedInSession = ["form"]
         settings.isEnabled = false
         engine.journal = nil
-        clear(target, on: engine)
         type("away form the ", on: engine)
-        XCTAssertEqual(target.text, "away form the ")
+        XCTAssertEqual(target.text, "away form the ", "tapped in this keyboard")
 
         remove("form")
 
@@ -308,27 +303,28 @@ final class LearnedWordsRemovalTests: XCTestCase {
     func testTheJournalsWordsAreListedOnceAmongTheOthersWithLearnHowITypeOff() {
         LearnedWordsStore(defaults: defaults).learn("teh")
         let journal = newJournal()
-        journal.record(.undone, typed: "the", final: "Teh", language: "en")
-        journal.record(.undone, typed: "from", final: "form", language: "en")
+        journal.record(.keptTyped, typed: "the", final: "Teh", language: "en")
+        journal.record(.keptTyped, typed: "from", final: "form", language: "en")
+        journal.record(.undone, typed: "that", final: "taht", language: "en")
         journal.record(.keptTyped, typed: "to", final: "tk", language: "en")
         journal.record(.undone, typed: "it's", final: "its", language: "en")
         journal.record(.autocorrected, typed: "adn", final: "and", language: "en")
         journal.flush()
         settings.isEnabled = false
 
-        XCTAssertEqual(listed, ["form", "teh"], "nor a short word turned down once, nor its and it's")
+        XCTAssertEqual(listed, ["form", "teh"], "nor an undone word, a short one tapped once, nor its and it's")
     }
 
     func testAShortWordIsCountedByLanguageOnlyWhenEachLearnsSeparately() {
         let journal = newJournal()
-        journal.record(.undone, typed: "to", final: "tk", language: "en")
-        journal.record(.undone, typed: "te", final: "tk", language: "fr")
+        journal.record(.keptTyped, typed: "to", final: "tk", language: "en")
+        journal.record(.keptTyped, typed: "te", final: "tk", language: "fr")
         journal.flush()
 
         XCTAssertEqual(listed, ["tk"])
         settings.learnsPerLanguage = true
         XCTAssertEqual(listed, [], "once in each")
-        journal.record(.undone, typed: "te", final: "tk", language: "fr")
+        journal.record(.keptTyped, typed: "te", final: "tk", language: "fr")
         journal.flush()
         XCTAssertEqual(listed, ["tk"])
     }

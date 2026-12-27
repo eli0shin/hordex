@@ -127,11 +127,11 @@ final class KeyboardNoBarTests: XCTestCase {
     }
 
     /// With no bar to offer it, delete right after a correction puts back what was typed, and the
-    /// next space keeps it. Elsewhere delete takes the space alone and the bar offers the word.
+    /// next space keeps it; typed again, it is corrected again. Elsewhere delete takes the space alone and the bar offers the word.
     func testDeleteRightAfterACorrectionInPisPromptPutsBackWhatWasTyped() throws {
         for (keys, text) in [
             ("fix teh ", "fix the "), ("fix teh <", "fix teh"), ("fix teh < ", "fix teh "), ("fix teh <<", "fix te"),
-            ("fix teh,", "fix the,"), ("fix teh,<", "fix teh"), ("fix teh < teh ", "fix teh teh "),
+            ("fix teh,", "fix the,"), ("fix teh,<", "fix teh"), ("fix teh < teh ", "fix teh the "),
             // Not right after it: delete takes a character, back at the correction too.
             ("fix teh a<", "fix the "), ("fix teh a<<", "fix the"), ("fix the <", "fix the"),
         ] {

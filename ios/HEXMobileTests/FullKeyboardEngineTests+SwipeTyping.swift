@@ -847,10 +847,10 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(field.text, "want to marry you", "retroactive repair fixes unshifted auto-cap swipe t-1")
         XCTAssertNotNil(plane.engine.activeRetroactiveUndo, "undo unit is intact for strip & Backspace")
 
-        // 1-tap Backspace undoes retroactive repair and suppresses ("Mary", "marry") in session.
+        // 1-tap Backspace undoes retroactive repair and leaves "Mary" alone there.
         tap(.delete, on: plane)
         XCTAssertEqual(field.text, "want to Mary you")
-        XCTAssertTrue(plane.engine.retroactiveRepair.isSuppressed(wrong: "Mary", right: "marry"))
+        XCTAssertTrue(plane.engine.autocorrect.isPutBack("want to Mary"))
         // Tapping a letter next still inserts the swipe's pending space after "you".
         tap(.character("r"), on: plane)
         XCTAssertEqual(field.text, "want to Mary you r")

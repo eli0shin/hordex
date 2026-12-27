@@ -167,12 +167,11 @@ extension FullKeyboardEngine {
                 : AutocorrectEngine.matchCase(of: finished.text, onto: raw)
             guard let text = autocorrect.withoutAddedCapitals(cased, typed: finished.typed), text != finished.text,
                   !candidates.contains(where: { $0.text == text }),
-                  !retroactiveRepair.isSuppressed(wrong: finished.text, right: text),
                   autocorrect.mayOffer(raw, after: finished.previous) else { return }
             candidates.append(.init(text: text, touch: touch, margin: margin))
         }
         let plain = TypingDecoder.withoutAccents(finished.text.lowercased())
-        for candidate in finished.candidates {
+        for candidate in finished.candidates where !autocorrect.learnedWords.contains(finished.text) {
             let candLower = candidate.word.lowercased()
             let sameLetters = TypingDecoder.withoutAccents(candLower) == plain
                 || (finished.isSwipe && candLower.replacingOccurrences(of: "'", with: "") == plain)
@@ -243,7 +242,6 @@ extension FullKeyboardEngine {
         let word = request.word, ending = request.ending
         let before = finished.before + word
         guard autocorrect.typingLMReadsField, typingContext == before + ending,
-              !retroactiveRepair.isSuppressed(wrong: finished.text, right: replacement),
               let verified = canRewriteFinishedWord(finished, plainToken: word, ending: ending, before: before, committed: ending),
               let raw = target.documentContextBeforeInput else { return }
         // The word just finished may have been corrected itself: its revert goes with this one's.
@@ -279,7 +277,7 @@ extension FullKeyboardEngine {
         learning?.record(.autocorrected, typed: finished.text, final: replacement, language: language.rawValue)
         recordCorrection(
             original: finished.text + " " + (own?.original ?? word), corrected: correctedPlain, ending: ending,
-            changes: [.init(from: finished.text, to: replacement, language: language, isRetroactiveRevision: true)] + (own?.changes ?? [])
+            changes: [.init(from: finished.text, to: replacement, language: language)] + (own?.changes ?? [])
         )
         let expectedBefore = prefixPlain + SmartPunctuation.plain(renderedCorrectedFull)
         let shouldHoldSpace = ending.isEmpty && textAfterSeparates

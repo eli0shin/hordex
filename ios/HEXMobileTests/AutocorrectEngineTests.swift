@@ -400,14 +400,14 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(target.text, "the")
         XCTAssertEqual(engine.suggestions.first, KeyboardSuggestion(displayText: "teh", replacement: "teh", kind: .revert))
 
-        // 3. Tapping it puts back `teh` (no space) and suppresses it for this session: space keeps it.
+        // 3. Tapping it puts back `teh` (no space) and leaves it alone there: space keeps it.
         engine.acceptSuggestion(engine.suggestions[0])
         XCTAssertEqual(target.text, "teh")
         tap(.space)
         XCTAssertEqual(target.text, "teh ")
 
-        // 4. The first revert already persisted it; another keep remains idempotent.
-        XCTAssertTrue(LearnedWordsStore(defaults: defaults).contains("teh"))
+        // 4. One revert doesn't learn it; tapping it as typed does, at once.
+        XCTAssertFalse(LearnedWordsStore(defaults: defaults).contains("teh"))
         typeWord("teh")
         engine.acceptSuggestion(engine.suggestions[0])
         XCTAssertEqual(target.text, "teh teh ")

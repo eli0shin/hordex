@@ -135,7 +135,7 @@ extension TypingJournalSnapshot {
             .sorted { $0.count == $1.count ? $0.label < $1.label : $0.count > $1.count }
     }
 
-    /// The words you turned autocorrections down for, which stay as typed (`TypingLearning.rejected`).
+    /// The words you tapped over their autocorrections, which stay as typed (`TypingLearning.rejected`).
     /// `everyLanguage` (Learn each language separately) counts each language's on their own, as its
     /// keys do.
     func rejectedWords(everyLanguage: Bool) -> Set<String> {
@@ -192,8 +192,9 @@ nonisolated struct TypingLearning: Equatable, Sendable {
 
     /// Lowercased typo → the word you fixed it to, at least twice and only that way.
     var typos: [String: String] = [:]
-    /// Lowercased words you explicitly kept as typed (undoing autocorrect with
-    /// backspace, or tapping what you typed); autocorrect never rewrites them again.
+    /// Lowercased words you explicitly kept as typed by tapping them; autocorrect never
+    /// rewrites them again. Undos count toward your learned words instead
+    /// (`LearnedWordsStore.recordUndo`).
     var rejected: Set<String> = []
     /// Single-word spellings proven across dictations, carried over to typing.
     var dictationWords: [String] = []
@@ -213,6 +214,11 @@ nonisolated struct TypingLearning: Equatable, Sendable {
     static func apostropheKey(_ word: String) -> String? {
         let key = word.lowercased().filter { $0 != "'" && $0 != "’" }
         return apostropheWords.contains(key) ? key : nil
+    }
+
+    /// Whether `a` and `b` are one of `apostropheWords` with and without its apostrophe.
+    static func isApostrophePair(_ a: String, _ b: String) -> Bool {
+        apostropheKey(a).map { $0 == apostropheKey(b) } ?? false
     }
 
     /// Your lean from `from`, the plain spelling of one of `apostropheWords` ("its"), toward
@@ -358,12 +364,15 @@ extension TypingJournalCorrection {
         kind != .undone && kind != .keptTyped && teaches
     }
 
-    /// The word this correction turned an autocorrection down for, lowercased. Nil for a fix, and
+    /// The word you undid or tapped a correction away for, lowercased. Nil for a fix, and
     /// between "its" and "it's", which only leans the choice (`TypingLearning.apostropheLeans`).
+    var turnedDownWord: String? {
+        guard kind == .undone || kind == .keptTyped, !TypingLearning.isApostrophePair(final, typed) else { return nil }
+        return final.lowercased()
+    }
+
+    /// `turnedDownWord` when tapping it did: that alone keeps the word as typed for good.
     var rejectedWord: String? {
-        guard kind == .undone || kind == .keptTyped else { return nil }
-        let word = final.lowercased()
-        if let key = TypingLearning.apostropheKey(word), TypingLearning.apostropheKey(typed) == key { return nil }
-        return word
+        kind == .keptTyped ? turnedDownWord : nil
     }
 }

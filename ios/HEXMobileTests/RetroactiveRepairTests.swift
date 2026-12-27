@@ -466,7 +466,7 @@ final class RetroactiveRepairTests: XCTestCase {
 
     // MARK: - 3. Host textDidChange Echo, Minimal-Prefix Diff, 1-Tap Backspace & Strip-Pill Undo
 
-    func testHostEchoMinimalDiffOneTapBackspaceAndStripPillUndoSuppressesReflip() throws {
+    func testHostEchoMinimalDiffOneTapBackspaceAndStripPillUndoStaysThere() throws {
         let rig = try makeRig(smartQuotes: .yes)
         defer { rig.cleanup() }
 
@@ -483,7 +483,7 @@ final class RetroactiveRepairTests: XCTestCase {
         rig.engine.textDidChange()
 
         // 2. 1-tap Backspace atomically restores `w_{t-1}` while preserving `w_t` and trailing space,
-        //    suppresses re-flipping on retype, and does NOT pollute persistent LearnedWordsStore.
+        //    leaves it alone there, and does NOT pollute persistent LearnedWordsStore.
         rig.tapKey(.delete)
         XCTAssertEqual(rig.target.text, "well see ")
         XCTAssertFalse(rig.engine.autocorrect.learnedWords.contains("well"))
@@ -493,17 +493,17 @@ final class RetroactiveRepairTests: XCTestCase {
         rig.engine.acceptSuggestion(reapply)
         XCTAssertEqual(rig.target.text, "we\u{2019}ll see ")
 
-        // Strip-pill `.revert` undo also restores `w_{t-1}` (preserving `w_t`) and suppresses re-flipping!
+        // Strip-pill `.revert` undo also restores `w_{t-1}` (preserving `w_t`).
         let revertPill = try XCTUnwrap(rig.engine.suggestions.first { $0.kind == .revert })
         XCTAssertEqual(revertPill.replacement, "well see")
         rig.engine.acceptSuggestion(revertPill)
         XCTAssertEqual(rig.target.text, "well see ")
 
-        // Retyping "well see " in the same session stays suppressed (zero nag!).
+        // "well see " stays as put back while typing on, and is repaired where it is typed next.
         rig.typeText("and well see ")
-        XCTAssertEqual(Self.plain(rig.target.text), "well see and well see ")
+        XCTAssertEqual(Self.plain(rig.target.text), "well see and we'll see ")
 
-        // Same 1-tap Backspace undo + session suppression on transposition repair ("form the " -> "from the "),
+        // Same 1-tap Backspace undo on transposition repair ("form the " -> "from the "),
         // plus clause-punctuation commit ("away form the," -> "away from the,").
         rig.reset("away ")
         rig.typeText("form the")
@@ -514,7 +514,7 @@ final class RetroactiveRepairTests: XCTestCase {
         XCTAssertEqual(rig.target.text, "away form the,")
         rig.reset("away ")
         rig.typeText("form the ")
-        XCTAssertEqual(rig.target.text, "away form the ", "already-reverted word stays suppressed in session")
+        XCTAssertEqual(rig.target.text, "away from the ", "typed again, it is repaired again")
         XCTAssertFalse(rig.engine.autocorrect.learnedWords.contains("form"))
     }
 
@@ -891,7 +891,7 @@ final class RetroactiveRepairTests: XCTestCase {
         rig.typeText("users intent ")
         XCTAssertEqual(rig.target.text, "see the users intent ", "3 nats is under the margin")
 
-        // 2. One tap of delete takes it back, the strip offers the same, and it stays as typed after.
+        // 2. One tap of delete takes it back, the strip offers the same; typed again, it is repaired again.
         rig.reset("what the ")
         rig.typeText("users intent ")
         let pill = try XCTUnwrap(rig.engine.suggestions.first { $0.kind == .revert })
@@ -901,7 +901,7 @@ final class RetroactiveRepairTests: XCTestCase {
         XCTAssertFalse(rig.engine.autocorrect.learnedWords.contains("users"))
         rig.reset("what the ")
         rig.typeText("users intent ")
-        XCTAssertEqual(rig.target.text, "what the users intent ", "taken back once, left alone for the session")
+        XCTAssertEqual(Self.plain(rig.target.text), "what the user's intent ", "one undo doesn't teach it")
 
         // 3. An answer that comes after anything changed is dropped: a key, the cursor, time, the field.
         let late = try makeRig()

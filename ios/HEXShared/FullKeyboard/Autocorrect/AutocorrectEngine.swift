@@ -84,7 +84,10 @@ final class AutocorrectEngine {
     private(set) var lexiconTerms: [String] = []
     private var systemLexiconTerms: [String] = []
     private(set) var vocabulary: [String] = []
+    /// Words you kept by tapping them in the strip.
     var suppressedInSession: Set<String> = []
+    /// What undoing a correction put back, left alone where it stands (`AutocorrectEngine+Undo`).
+    var putBack: [PutBack] = []
     /// Learn how I type: typos you fixed the same way twice, words you explicitly turned down, and
     /// single-word dictation fixes.
     private(set) var learning = TypingLearning()
@@ -354,9 +357,7 @@ final class AutocorrectEngine {
         if typed.caseInsensitiveCompare(dismantled.original) == .orderedSame {
             clearDismantledCorrection()
             lastCorrection = nil
-            for change in dismantled.changes {
-                suppressAndKeep(change.from)
-            }
+            tookBack(dismantled.changes, leaving: String(typed), after: String((beforeInput ?? "").dropLast(typed.count)))
             return dismantled.changes
         }
         if dismantled.original.count > typed.count,
@@ -484,25 +485,6 @@ final class AutocorrectEngine {
             return
         }
         partner?.applyLearning(learning)
-    }
-
-    func suppressAndKeep(_ word: String) {
-        let lower = word.lowercased()
-        suppressedInSession.insert(lower)
-        let isKnown = lower.count == 2 && isKnownTwoLetterForKeep(lower)
-        // Session-only keep for "its"/"it's"; persistent lean lives in TypingLearning.apostropheLean.
-        if TypingLearning.apostropheKey(lower) == nil, learnedWords.recordExplicitKeep(word, isKnown: isKnown) {
-            userWordsRevision += 1
-            partner?.userWordsRevision += 1
-        }
-        // The partner never learns this keep itself; it only drops its copy of your words.
-        partner?.suppressedInSession.insert(lower)
-    }
-
-    private func isKnownTwoLetterForKeep(_ lower: String) -> Bool {
-        knowsAsTyped(lower) || hasTwoLetterNameEvidence(lower)
-            || workingPartner?.knowsAsTyped(lower) == true
-            || workingPartner?.hasTwoLetterNameEvidence(lower) == true
     }
 
     /// Your learned words changed (`AutocorrectEngine+OwnWords`): the decoder's copy, Swipe
@@ -678,6 +660,7 @@ final class AutocorrectEngine {
             && !learnedWords.contains(lower)
             && !Self.shorthandAllowlist.contains(lower)
             && !isDismantledRetype(beforeInput: beforeInput)
+            && !isPutBack(beforeInput)
 
         partner?.beforeInput = beforeInput
         // Autocorrect off: your text replacements only.
@@ -872,7 +855,7 @@ final class AutocorrectEngine {
         let lower = token.lowercased()
         guard !suppressedInSession.contains(lower),
               !learning.rejected.contains(lower),
-              !learnedWords.contains(lower) else { return nil }
+              !learnedWords.contains(lower), !isPutBack(beforeInput) else { return nil }
         guard isEnabled, hasWords, !Self.shorthandAllowlist.contains(lower) else { return nil }
         guard let fix = cautiousReplacement(for: token) else { return nil }
         return (token, fix)
@@ -1384,6 +1367,7 @@ final class AutocorrectEngine {
         // Adaptive touch's personal centres never join words: the centres read without it decide.
         guard isEnabled, hasWords, let decoder, let keys = decoderBaselineKeys ?? decoderKeys, let taps = decoderTaps,
               decoder.model.language == language.rawValue, !first.contains("'"), !second.contains("'") else { return nil }
+        guard !isPutBack(before), !isPutBack(before + " " + second) else { return nil }
         for word in [first, second] {
             let lower = word.lowercased()
             if suppressedInSession.contains(lower) || learning.rejected.contains(lower) || learnedWords.contains(lower)

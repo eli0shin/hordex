@@ -217,7 +217,7 @@ final class FullKeyboardEngine {
             guard language != oldValue else { return }
             commitHangulComposition()
             cancelAllTouches()
-            retroactiveRepair.resetForLanguage()
+            retroactiveRepair.resetForField()
             autocorrect.setLanguage(language)
             rebuildLayout(cause: "language")
             refreshSuggestions()
@@ -359,6 +359,7 @@ final class FullKeyboardEngine {
     /// Call after the text or the cursor changed (including UIKit's per-keystroke echoes).
     func textDidChange() {
         adoptLazyDocumentIdentifierIfNeeded()
+        syncPutBack()
         commitHangulIfHostMoved()
         if isOwnEditEcho {
             let alreadyRefreshed = hostShadow?.refreshedSuggestions == true
@@ -1360,6 +1361,7 @@ final class FullKeyboardEngine {
     /// `source` names the edit in typing logs; nil when the caller writes its own line.
     func insert(_ text: String, source: String?, at point: CGPoint? = nil) {
         commitHangulComposition()
+        syncPutBack()
         retroactiveRepair.clearTransient()
         swipedWord = nil
         // Anything but the next word's letters ends the chance to revise the word before.
@@ -1403,8 +1405,7 @@ final class FullKeyboardEngine {
     /// Hands what the journal learned (typos, rejected corrections) to autocorrect;
     /// nothing while Learn how I type is off. Words removed in Typing insights go either way.
     private func syncLearning() {
-        let removed = autocorrect.syncRemovedWords()
-        if !removed.isEmpty { retroactiveRepair.unsuppress(removed) }
+        autocorrect.syncRemovedWords()
         autocorrect.applyLearning(
             journal?.typingLearning(for: autocorrect.language) ?? TypingLearning(),
             partner: autocorrect.partner.flatMap { journal?.typingLearning(for: $0.language) }

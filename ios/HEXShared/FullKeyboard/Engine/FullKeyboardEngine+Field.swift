@@ -26,6 +26,7 @@ extension FullKeyboardEngine {
 
     func didEdit() {
         suggestionSpaceBefore = nil
+        syncPutBack()
         swipeRetries.edited()
         // A key's own edit means a pending Dictate no longer has the field it picked.
         trackpadSelectionState.pendingDictation = nil

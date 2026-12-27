@@ -69,9 +69,9 @@ final class AutocorrectPrecisionTests: XCTestCase {
         XCTAssertEqual(target.text, "open backwindow ")
         XCTAssertEqual(journal.current.corrections.filter { $0.kind == .undone && $0.final == "backwindow" }.count, 1)
 
-        // 3. Typing it again later in the same session stays suppressed too.
+        // 3. Typed again later it is corrected again: one undo doesn't teach it.
         typeWord("and backwindow ")
-        XCTAssertEqual(target.text, "open backwindow and backwindow ")
+        XCTAssertEqual(target.text, "open backwindow and back window ")
     }
 
     func testBackspaceRetypeUndoHandlesTwoWordRevisionsLongEmojiPrefixesAndNeverLeaksAcrossSendsOrFields() throws {
@@ -100,12 +100,15 @@ final class AutocorrectPrecisionTests: XCTestCase {
             for ch in s { tap(ch == " " ? .space : .character(String(ch))) }
         }
 
-        // 1. Two-word context revision ("well see " -> "we’ll see ") erased to empty and retyped stays "well see ".
+        // 1. Two-word context revision ("well see " -> "we’ll see "): the first delete puts "well see "
+        //    back. Erased to empty after that and typed again, it is revised again.
         typeWord("well see ")
         XCTAssertEqual(SmartPunctuation.plain(target.text), "we'll see ")
+        tap(.delete)
+        XCTAssertEqual(SmartPunctuation.plain(target.text), "well see ")
         while target.hasText { tap(.delete) }
         typeWord("well see ")
-        XCTAssertEqual(SmartPunctuation.plain(target.text), "well see ")
+        XCTAssertEqual(SmartPunctuation.plain(target.text), "we'll see ")
 
         // 2. Long (>64 char) prefix with emoji + punctuation ending ("backwindow,").
         while target.hasText { target.deleteBackward() }
