@@ -47,10 +47,15 @@ struct TypingJournalSettings {
         nonmutating set { defaults?.set(newValue.sorted(), forKey: Key.disabledDictationFixes) }
     }
 
-    /// The words Typing insights lists: those of the list in use, or of every language's.
+    /// The words Typing insights lists, alphabetically and each once: every word left as typed
+    /// because of you. Those of the list in use, or of every language's, and those only `journal`
+    /// has: a fix you took back after typing the next word ("form the" to "from the") leaves
+    /// "form" alone from then on without putting it in a list.
     @MainActor
-    var learnedWords: [String] {
+    func learnedWords(with journal: TypingJournalSnapshot) -> [String] {
         LearnedWordsStore.allWords(in: defaults, everyLanguage: learnsPerLanguage)
+            .union(journal.rejectedWords(everyLanguage: learnsPerLanguage))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     @MainActor
@@ -203,6 +208,9 @@ final class TypingJournal {
     private var erasedWord: String?
     private var loadedAt: TimeInterval
     private var syncedEditedAt: TimeInterval
+    /// Words this copy no longer has a turned-down autocorrection for since an edit in Typing
+    /// insights, until `takeRemovedRejections`.
+    private var removedRejections: Set<String> = []
     private var fileDate: Date?
     private var lastDiskCheckAt: TimeInterval = 0
     private var learning: (revision: Int, disabled: Set<String>, value: TypingLearning)?
@@ -466,6 +474,14 @@ final class TypingJournal {
         return value
     }
 
+    /// The words removed in Typing insights since this was last asked, of those this journal had
+    /// a turned-down autocorrection for.
+    func takeRemovedRejections() -> Set<String> {
+        syncExternalChanges()
+        defer { removedRejections = [] }
+        return removedRejections
+    }
+
     /// The learned dictation fixes, minus the ones switched off in Typing insights.
     func dictationCorrections(language: String? = nil) -> [DictationCorrection] {
         refreshFromDisk(force: true)
@@ -671,7 +687,9 @@ final class TypingJournal {
             Self.writeQueue.sync {}
         }
         syncedEditedAt = editedAt
+        let held = Set(snapshot.corrections.compactMap(\.rejectedWord))
         snapshot = Self.load(from: url)
+        removedRejections.formUnion(held.subtracting(snapshot.corrections.compactMap(\.rejectedWord)))
         fileDate = url.flatMap(Self.modificationDate)
         lastDiskCheckAt = CACurrentMediaTime()
         if pendingKeys.isEmpty {

@@ -135,6 +135,17 @@ extension TypingJournalSnapshot {
             .sorted { $0.count == $1.count ? $0.label < $1.label : $0.count > $1.count }
     }
 
+    /// The words you turned autocorrections down for, which stay as typed (`TypingLearning.rejected`).
+    /// `everyLanguage` (Learn each language separately) counts each language's on their own, as its
+    /// keys do.
+    func rejectedWords(everyLanguage: Bool) -> Set<String> {
+        let languages = everyLanguage ? Set(corrections.compactMap(\.language)) : []
+        guard !languages.isEmpty else { return TypingLearning.rejected(in: corrections) }
+        return languages.reduce(into: []) { words, language in
+            words.formUnion(TypingLearning.rejected(in: corrections.filter { $0.language == nil || $0.language == language }))
+        }
+    }
+
     /// Fixes Hex applies to dictation, before the ones you switched off.
     var learnedDictationFixes: [DictationLearnedFix] {
         DictationLearningRule.learned(from: dictationFixes)
@@ -227,6 +238,15 @@ nonisolated struct TypingLearning: Equatable, Sendable {
         return out
     }
 
+    /// `rejected` from `corrections`: a word of one or two letters only once turned down twice.
+    static func rejected(in corrections: [TypingJournalCorrection]) -> Set<String> {
+        var rejections: [String: Int] = [:]
+        for word in corrections.compactMap(\.rejectedWord) {
+            rejections[word, default: 0] += 1
+        }
+        return Set(rejections.filter { $0.key.count >= 3 || $0.value >= minimumCount }.keys)
+    }
+
     static func derive(from corrections: [TypingJournalCorrection]) -> TypingLearning {
         // A fix, an undo or a keep between "its" and "it's" counts toward the one you ended with.
         var endings: [String: (apostrophe: Int, plain: Int)] = [:]
@@ -240,11 +260,7 @@ nonisolated struct TypingLearning: Equatable, Sendable {
             min(maximumApostropheLean, max(-maximumApostropheLean, log(Double(counts.apostrophe + 1) / Double(counts.plain + 1))))
         }
 
-        var rejections: [String: Int] = [:]
-        for word in corrections.compactMap(\.rejectedWord) {
-            rejections[word, default: 0] += 1
-        }
-        let rejected = Set(rejections.filter { $0.key.count >= 3 || $0.value >= minimumCount }.keys)
+        let rejected = Self.rejected(in: corrections)
 
         // typo → lowercased word → (spelling, count)
         var fixes: [String: [String: (spelling: String, count: Int)]] = [:]

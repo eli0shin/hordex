@@ -99,13 +99,12 @@ final class LearnedWordsStore {
         key.hasPrefix(scopedPrefix)
     }
 
-    /// The learned words, alphabetically and each once: the shared list's, and with
-    /// `everyLanguage` (Learn each language separately) those of every language's own list too.
-    static func allWords(in defaults: UserDefaults?, everyLanguage: Bool) -> [String] {
+    /// The learned words: the shared list's, and with `everyLanguage` (Learn each language
+    /// separately) those of every language's own list too.
+    static func allWords(in defaults: UserDefaults?, everyLanguage: Bool) -> Set<String> {
         guard let defaults else { return [] }
         let keys = everyLanguage ? storedKeys(in: defaults).filter { !$0.hasSuffix(pendingSuffix) } : [defaultsKey]
         return Set(keys.flatMap { decodeWords(defaults.data(forKey: $0)) ?? [] })
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     /// Takes one word out of the shared list and every language's, with its counts, whether or
