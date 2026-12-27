@@ -513,10 +513,15 @@ final class KeyboardNoBarTests: XCTestCase {
         func undo() -> Bool {
             view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Undo dictation" && !$0.isHidden }
         }
+        // As `syncPosture` does, which needs a window.
+        func move(to pad: KeyboardPadPlacement) {
+            view.engine.pad = pad
+            view.syncBar()
+            layout(view)
+            layout(view)
+        }
         for _ in 0..<2 {
-            view.engine.pad = .docked(.mini)
-            layout(view)
-            layout(view)
+            move(to: .docked(.mini))
             var q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
             XCTAssertFalse(view.engine.showsBar)
             XCTAssertTrue(hint())
@@ -524,9 +529,7 @@ final class KeyboardNoBarTests: XCTestCase {
             XCTAssertEqual(view.plane.coveredRows, [0])
             XCTAssertTrue(view.stripView.frame.contains(q))
 
-            view.engine.pad = .floating
-            layout(view)
-            layout(view)
+            move(to: .floating)
             q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
             XCTAssertTrue(view.engine.showsBar)
             XCTAssertTrue(hint())
@@ -537,8 +540,7 @@ final class KeyboardNoBarTests: XCTestCase {
         view.hideFullAccessHint()
         view.didInsertDictation("ls -la")
         XCTAssertTrue(undo())
-        view.engine.pad = .docked(.mini)
-        layout(view)
+        move(to: .docked(.mini))
         XCTAssertFalse(undo(), "nothing of the bar's is left over the keys")
     }
 
