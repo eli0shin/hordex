@@ -7,8 +7,8 @@ import Foundation
 /// keyboard sessions. The sessions on the way (`Pending`) are counted beside the list while
 /// Learn how I type is on, so they add up across keyboard processes (iOS ends the keyboard
 /// between them more often than not); off, they live in the keyboard's memory and nothing
-/// new is stored. Delete what Hex learned removes the words and the counts, and a keyboard
-/// that loaded them earlier drops its copy.
+/// new is stored. Delete what Hex learned removes the words and the counts, and Typing insights
+/// removes one word (`remove`); a keyboard that loaded them earlier drops its copy.
 @MainActor
 final class LearnedWordsStore {
     nonisolated static let defaultsKey = "keyboard.learnedWords"
@@ -67,12 +67,17 @@ final class LearnedWordsStore {
     private var counted: Set<String> = []
     private var countedSession = -1
     private var loadedAt = Date().timeIntervalSince1970
+    /// The `TypingJournalSettings.wordsRemovedAt` this copy of the list has caught up with.
+    private var syncedRemovedAt: TimeInterval
+    /// Words this copy lost to a removal, until `takeRemoved`.
+    private var removed: Set<String> = []
     /// The time, for the day a pending word was last seen; tests and replays set their own.
     var now: () -> TimeInterval = { Date().timeIntervalSince1970 }
 
     init(defaults: UserDefaults? = KeyboardBridge.sharedDefaults, language: String? = nil) {
         self.defaults = defaults
         self.language = language
+        syncedRemovedAt = TypingJournalSettings(defaults: defaults).wordsRemovedAt
         load()
     }
 
@@ -94,28 +99,82 @@ final class LearnedWordsStore {
         key.hasPrefix(scopedPrefix)
     }
 
+    /// The learned words, alphabetically and each once: the shared list's, and with
+    /// `everyLanguage` (Learn each language separately) those of every language's own list too.
+    static func allWords(in defaults: UserDefaults?, everyLanguage: Bool) -> [String] {
+        guard let defaults else { return [] }
+        let keys = everyLanguage ? storedKeys(in: defaults).filter { !$0.hasSuffix(pendingSuffix) } : [defaultsKey]
+        return Set(keys.flatMap { decodeWords(defaults.data(forKey: $0)) ?? [] })
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Takes one word out of the shared list and every language's, with its counts, whether or
+    /// not Learn each language separately is on: a list not in use now would bring it back.
+    /// Stamps the removal, so a keyboard that loaded the word drops it before it next writes.
+    static func remove(_ raw: String, from defaults: UserDefaults?) {
+        guard let defaults else { return }
+        let word = raw.lowercased()
+        for key in storedKeys(in: defaults) {
+            let data = defaults.data(forKey: key)
+            if key.hasSuffix(pendingSuffix) {
+                guard let data, var counts = try? JSONDecoder().decode([String: Pending].self, from: data),
+                      counts.removeValue(forKey: word) != nil else { continue }
+                defaults.set(try? JSONEncoder().encode(counts), forKey: key)
+            } else if let words = decodeWords(data), words.contains(word) {
+                // An emptied list stays: a language without one starts from the shared list.
+                defaults.set(try? encoder.encode(words.filter { $0 != word }), forKey: key)
+            }
+        }
+        let settings = TypingJournalSettings(defaults: defaults)
+        settings.wordsRemovedAt = max(Date().timeIntervalSince1970, settings.wordsRemovedAt.nextUp)
+    }
+
+    /// The words this copy of the list lost to a removal since this was last asked.
+    func takeRemoved() -> Set<String> {
+        syncExternalChanges()
+        defer { removed = [] }
+        return removed
+    }
+
+    private static let pendingSuffix = ".pending"
+
+    private static func storedKeys(in defaults: UserDefaults) -> [String] {
+        [defaultsKey] + defaults.dictionaryRepresentation().keys.filter(isScopedKey)
+    }
+
+    private static func decodeWords(_ data: Data?) -> [String]? {
+        guard let data, data.count <= maxBytes else { return nil }
+        return try? JSONDecoder().decode([String].self, from: data)
+    }
+
+    private static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return encoder
+    }
+
     private var storageKey: String {
         language.map { Self.key(for: $0) } ?? Self.defaultsKey
     }
 
     /// Where this list's pending counts are kept, under `scopedPrefix` so `isScopedKey` finds it.
     private var pendingKey: String {
-        storageKey + ".pending"
+        storageKey + Self.pendingSuffix
     }
 
     var words: [String] {
-        dropIfErased()
+        syncExternalChanges()
         return storage
     }
 
     func contains(_ word: String) -> Bool {
-        dropIfErased()
+        syncExternalChanges()
         return wordSet.contains(word.lowercased())
     }
 
     /// The count of a word on its way, for tests and Settings; nil when there is none.
     func pendingCounts(for word: String) -> Pending? {
-        dropIfErased()
+        syncExternalChanges()
         readPending()
         return pending[word.lowercased()]
     }
@@ -126,7 +185,7 @@ final class LearnedWordsStore {
     /// Returns true when the word is in the learned list after this call.
     @discardableResult
     func recordExplicitKeep(_ raw: String, isKnown: Bool = false) -> Bool {
-        dropIfErased()
+        syncExternalChanges()
         let key = raw.lowercased()
         guard key.count >= 2, key.count <= 40 else { return false }
         guard !wordSet.contains(key) else { return true }
@@ -150,7 +209,7 @@ final class LearnedWordsStore {
     /// Whether `recordStood` would count `raw` now: not learned yet, and not counted in this
     /// session already.
     func countsStanding(_ raw: String) -> Bool {
-        dropIfErased()
+        syncExternalChanges()
         let key = raw.lowercased()
         guard key.count >= 2, key.count <= 40, !wordSet.contains(key) else { return false }
         syncSession()
@@ -185,7 +244,7 @@ final class LearnedWordsStore {
     }
 
     func learn(_ raw: String) {
-        dropIfErased()
+        syncExternalChanges()
         let key = raw.lowercased()
         guard !key.isEmpty, !wordSet.contains(key) else { return }
         // A learned word is no longer on its way, however it got here.
@@ -211,6 +270,20 @@ final class LearnedWordsStore {
         counted.removeAll(keepingCapacity: true)
     }
 
+    /// Catches up with what Settings did to the stored list since this copy was loaded. Every
+    /// change here is written at once, so the stored list is never behind this one.
+    private func syncExternalChanges() {
+        dropIfErased()
+        let removedAt = TypingJournalSettings(defaults: defaults).wordsRemovedAt
+        guard removedAt > syncedRemovedAt else { return }
+        syncedRemovedAt = removedAt
+        let held = wordSet
+        storage = []
+        wordSet = []
+        load()
+        removed.formUnion(held.subtracting(wordSet))
+    }
+
     private func dropIfErased() {
         let erasedAt = TypingJournalSettings(defaults: defaults).erasedAt
         guard erasedAt > loadedAt else { return }
@@ -227,8 +300,7 @@ final class LearnedWordsStore {
     }
 
     private func loadWords() {
-        if let data = defaults?.data(forKey: storageKey), data.count <= Self.maxBytes,
-           let decoded = try? JSONDecoder().decode([String].self, from: data) {
+        if let decoded = Self.decodeWords(defaults?.data(forKey: storageKey)) {
             storage = Array(decoded.suffix(Self.maxWords))
             wordSet = Set(storage)
             return
@@ -236,8 +308,7 @@ final class LearnedWordsStore {
         guard language != nil else { return }
         // A language's list starts with the shared words, and remembers that it was made so a
         // later shared keep doesn't leak into it.
-        if let data = defaults?.data(forKey: Self.defaultsKey), data.count <= Self.maxBytes,
-           let decoded = try? JSONDecoder().decode([String].self, from: data) {
+        if let decoded = Self.decodeWords(defaults?.data(forKey: Self.defaultsKey)) {
             storage = Array(decoded.suffix(Self.maxWords))
             wordSet = Set(storage)
         }
@@ -266,9 +337,7 @@ final class LearnedWordsStore {
             storage.removeFirst(storage.count - kept)
             wordSet = Set(storage)
         }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .withoutEscapingSlashes
-        guard let data = try? encoder.encode(storage), data.count <= Self.maxBytes else { return }
+        guard let data = try? Self.encoder.encode(storage), data.count <= Self.maxBytes else { return }
         defaults.set(data, forKey: storageKey)
     }
 
