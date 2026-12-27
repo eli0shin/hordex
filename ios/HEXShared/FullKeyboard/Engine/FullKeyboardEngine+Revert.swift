@@ -69,6 +69,7 @@ extension FullKeyboardEngine {
             }
             target.insertText(rendered)
         }
+        syncPutBack()
         autocorrect.tookBack(correction.changes, leaving: correction.original, after: prefix ?? "")
         for change in correction.changes {
             learning?.record(.undone, typed: change.to, final: change.from, language: change.language?.rawValue)

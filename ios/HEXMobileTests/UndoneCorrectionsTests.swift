@@ -166,6 +166,42 @@ final class UndoneCorrectionsTests: XCTestCase {
         }
     }
 
+    /// Slid left on delete: the word erased and typed again, slid back, and slid past and back.
+    func testAnUndoneWordStaysThroughASlideOnDelete() throws {
+        for (steps, retyped) in [([1], "teh "), ([1, 0], " "), ([2, 1], "teh "), ([2, 0], " ")] {
+            let engine = try keyboard(inPi: true)
+            type("fix ", on: engine)
+            try undoTeh(on: engine)
+            let slide = DeleteWordSwipe(engine: engine, touchID: 1, startX: 0)
+            for words in steps { slide.move(to: -engine.layout.letterWidth * (CGFloat(words) + 0.5)) }
+            slide.finish()
+            now += 1
+            XCTAssertEqual(target.text, retyped == " " ? "fix teh" : "fix ", "\(steps)")
+            type(retyped, on: engine)
+            XCTAssertEqual(target.text, "fix teh ", "\(steps)")
+            TypingJournal.removeLearnedWord("teh", in: directory, settings: settings)
+        }
+    }
+
+    func testAnUndoneWordStaysWhenAnotherIsUndoneBeforeIt() throws {
+        let engine = try keyboard(inPi: true)
+        type("fix ", on: engine)
+        try undoTeh(on: engine)
+        target.adjustTextPosition(byCharacterOffset: -7)
+        engine.textDidChange()
+        now += 1
+        type("adn ", on: engine)
+        XCTAssertEqual(target.text, "and fix teh")
+        try undo(on: engine)
+        type(" ", on: engine)
+        XCTAssertEqual(target.text, "adn fix teh")
+        target.adjustTextPosition(byCharacterOffset: 7)
+        engine.textDidChange()
+        now += 1
+        type(" ", on: engine)
+        XCTAssertEqual(target.text, "adn fix teh ")
+    }
+
     func testAnUndoneWordErasedForAnotherIsCorrectedWhenTypedNext() throws {
         let engine = try keyboard(inPi: true)
         type("fix ", on: engine)

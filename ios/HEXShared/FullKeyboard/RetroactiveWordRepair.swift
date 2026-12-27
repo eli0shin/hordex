@@ -681,6 +681,7 @@ extension FullKeyboardEngine {
             plainInserted: unit.restoredPlain + unit.ending, prefixPlain: unit.prefixPlain,
             prefixCap: min(unit.right.count, unit.wrong.count)
         )
+        syncPutBack()
         autocorrect.tookBack(
             [.init(from: unit.wrong, to: unit.right, language: unit.language, wasUndone: unit.wasUndone)],
             leaving: unit.wrong, after: unit.prefixPlain

@@ -45,6 +45,8 @@ final class FullKeyboardEngine {
     var hostShadow: HostShadowText?
     /// Re-entrant synchronous `textDidChange` guard depth while Hex mutates `target`.
     var ownEditDepth = 0
+    /// The slide on delete under way, which may still type back what it deleted.
+    weak var deleteSlide: DeleteWordSwipe?
     /// Active field routing state captured in `configureForField()` so `.text` sub-field switches reset cleanly.
     var activeRoute: KeyboardFieldRoute?
     var activeTakesEmoji = true

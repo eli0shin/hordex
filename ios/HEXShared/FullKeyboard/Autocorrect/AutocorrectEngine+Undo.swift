@@ -134,7 +134,7 @@ extension FullKeyboardEngine {
     /// Before and after every edit, and when the host reports one or a move
     /// (`AutocorrectEngine.syncPutBack`).
     func syncPutBack() {
-        guard !autocorrect.putBack.isEmpty, ownEditDepth == 0 else { return }
+        guard !autocorrect.putBack.isEmpty, ownEditDepth == 0, deleteSlide == nil else { return }
         autocorrect.syncPutBack(with: .init(
             before: typingContext ?? "",
             selected: SmartPunctuation.plain(target.selectedText ?? ""),
