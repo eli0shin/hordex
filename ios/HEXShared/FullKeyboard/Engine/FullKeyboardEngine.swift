@@ -1403,7 +1403,7 @@ final class FullKeyboardEngine {
     /// Hands what the journal learned (typos, rejected corrections) to autocorrect;
     /// nothing while Learn how I type is off. Words removed in Typing insights go either way.
     private func syncLearning() {
-        let removed = autocorrect.syncRemovedWords(rejections: journal?.takeRemovedRejections() ?? [])
+        let removed = autocorrect.syncRemovedWords()
         if !removed.isEmpty { retroactiveRepair.unsuppress(removed) }
         autocorrect.applyLearning(
             journal?.typingLearning(for: autocorrect.language) ?? TypingLearning(),

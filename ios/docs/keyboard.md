@@ -249,7 +249,8 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   after the next word, "form the" to "from the"), each with an x that forgets it
   (`TypingJournal.removeLearnedWord`): the word leaves every list with its counts, and the
   autocorrections turned down for it leave the journal, which alone would keep it
-  uncorrected. The removal is stamped (`typingJournal.wordsRemovedAt`), so a running
+  uncorrected. The removal is stamped and the last 100 words removed are
+  kept with it (`typingJournal.wordsRemovedAt` and `.removedWords`), so a running
   keyboard reloads its list before using or writing it, and corrects the word again even if
   it was kept in the same session, whether its list or only its journal had it.
 - **Dictation:** from the full keyboard and the dictation bar alike, the

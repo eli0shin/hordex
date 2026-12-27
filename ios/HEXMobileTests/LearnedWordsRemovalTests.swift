@@ -274,6 +274,35 @@ final class LearnedWordsRemovalTests: XCTestCase {
         }
     }
 
+    /// The keyboard has no journal once Learn how I type is off, and still hears of the removal.
+    func testAWordOnlyTheJournalHadIsCorrectedAgainWithLearnHowITypeOff() throws {
+        let journal = newJournal()
+        let engine = try contextKeyboard(journal: journal)
+        type("away form the ", on: engine)
+        tap(.delete, on: engine)
+        XCTAssertEqual(target.text, "away form the ")
+        journal.flush()
+        settings.isEnabled = false
+        engine.journal = nil
+        clear(target, on: engine)
+        type("away form the ", on: engine)
+        XCTAssertEqual(target.text, "away form the ")
+
+        remove("form")
+
+        clear(target, on: engine)
+        type("away form the ", on: engine)
+        XCTAssertEqual(target.text, "away from the ")
+        XCTAssertEqual(listed, [])
+    }
+
+    func testDeletingEverythingForgetsWhichWordsWereRemoved() {
+        remove("form")
+        XCTAssertEqual(Array(settings.removedWords.keys), ["form"])
+        TypingJournal.delete(in: directory, settings: settings)
+        XCTAssertEqual(settings.removedWords, [:])
+    }
+
     /// The journal's words show with Learn how I type off too: they are still stored, and count
     /// again once it is on.
     func testTheJournalsWordsAreListedOnceAmongTheOthersWithLearnHowITypeOff() {

@@ -18,6 +18,7 @@ struct TypingJournalSettings {
         static let erasedAt = "typingJournal.erasedAt"
         static let editedAt = "typingJournal.editedAt"
         static let wordsRemovedAt = "typingJournal.wordsRemovedAt"
+        static let removedWords = "typingJournal.removedWords"
     }
 
     private let defaults: UserDefaults?
@@ -68,6 +69,7 @@ struct TypingJournalSettings {
     func eraseLearnedWords() {
         guard let defaults else { return }
         defaults.removeObject(forKey: LearnedWordsStore.defaultsKey)
+        defaults.removeObject(forKey: Key.removedWords)
         for key in defaults.dictionaryRepresentation().keys where LearnedWordsStore.isScopedKey(key) {
             defaults.removeObject(forKey: key)
         }
@@ -91,6 +93,13 @@ struct TypingJournalSettings {
     var wordsRemovedAt: TimeInterval {
         get { defaults?.double(forKey: Key.wordsRemovedAt) ?? 0 }
         nonmutating set { defaults?.set(newValue, forKey: Key.wordsRemovedAt) }
+    }
+
+    /// The words last removed there, each with its `wordsRemovedAt`: what a running keyboard
+    /// remembers of them on its own goes too, whether or not a list or its journal had them.
+    var removedWords: [String: TimeInterval] {
+        get { defaults?.dictionary(forKey: Key.removedWords) as? [String: TimeInterval] ?? [:] }
+        nonmutating set { defaults?.set(newValue, forKey: Key.removedWords) }
     }
 }
 
@@ -208,9 +217,6 @@ final class TypingJournal {
     private var erasedWord: String?
     private var loadedAt: TimeInterval
     private var syncedEditedAt: TimeInterval
-    /// Words this copy no longer has a turned-down autocorrection for since an edit in Typing
-    /// insights, until `takeRemovedRejections`.
-    private var removedRejections: Set<String> = []
     private var fileDate: Date?
     private var lastDiskCheckAt: TimeInterval = 0
     private var learning: (revision: Int, disabled: Set<String>, value: TypingLearning)?
@@ -474,14 +480,6 @@ final class TypingJournal {
         return value
     }
 
-    /// The words removed in Typing insights since this was last asked, of those this journal had
-    /// a turned-down autocorrection for.
-    func takeRemovedRejections() -> Set<String> {
-        syncExternalChanges()
-        defer { removedRejections = [] }
-        return removedRejections
-    }
-
     /// The learned dictation fixes, minus the ones switched off in Typing insights.
     func dictationCorrections(language: String? = nil) -> [DictationCorrection] {
         refreshFromDisk(force: true)
@@ -687,9 +685,7 @@ final class TypingJournal {
             Self.writeQueue.sync {}
         }
         syncedEditedAt = editedAt
-        let held = Set(snapshot.corrections.compactMap(\.rejectedWord))
         snapshot = Self.load(from: url)
-        removedRejections.formUnion(held.subtracting(snapshot.corrections.compactMap(\.rejectedWord)))
         fileDate = url.flatMap(Self.modificationDate)
         lastDiskCheckAt = CACurrentMediaTime()
         if pendingKeys.isEmpty {

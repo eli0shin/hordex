@@ -117,10 +117,9 @@ extension AutocorrectEngine {
     }
 
     /// Drops what this keyboard still holds of the words removed in Typing insights since it
-    /// last looked, so they are corrected again at once: its lists' and `rejections`, the
-    /// journal's. Returns them.
-    func syncRemovedWords(rejections: Set<String>) -> Set<String> {
-        let removed = learnedWords.takeRemoved().union(partner?.learnedWords.takeRemoved() ?? []).union(rejections)
+    /// last looked, so they are corrected again at once. Returns them.
+    func syncRemovedWords() -> Set<String> {
+        let removed = learnedWords.takeRemoved().union(partner?.learnedWords.takeRemoved() ?? [])
         guard !removed.isEmpty else { return [] }
         suppressedInSession.subtract(removed)
         partner?.suppressedInSession.subtract(removed)

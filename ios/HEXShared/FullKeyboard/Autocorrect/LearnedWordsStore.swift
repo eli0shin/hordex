@@ -23,6 +23,8 @@ final class LearnedWordsStore {
     static let shortWordKeepsToLearn = 2
     /// Words on the way at most; past it the ones seen longest ago go first.
     static let maxPending = 300
+    /// Removed words remembered for the keyboards running then; past it the oldest go first.
+    static let maxRemoved = 100
     /// A word not typed for this many days starts over.
     static let pendingDays = 60
 
@@ -69,7 +71,7 @@ final class LearnedWordsStore {
     private var loadedAt = Date().timeIntervalSince1970
     /// The `TypingJournalSettings.wordsRemovedAt` this copy of the list has caught up with.
     private var syncedRemovedAt: TimeInterval
-    /// Words this copy lost to a removal, until `takeRemoved`.
+    /// Words removed since this copy was loaded, until `takeRemoved`.
     private var removed: Set<String> = []
     /// The time, for the day a pending word was last seen; tests and replays set their own.
     var now: () -> TimeInterval = { Date().timeIntervalSince1970 }
@@ -125,10 +127,18 @@ final class LearnedWordsStore {
             }
         }
         let settings = TypingJournalSettings(defaults: defaults)
-        settings.wordsRemovedAt = max(Date().timeIntervalSince1970, settings.wordsRemovedAt.nextUp)
+        let removedAt = max(Date().timeIntervalSince1970, settings.wordsRemovedAt.nextUp)
+        var removed = settings.removedWords
+        removed[word] = removedAt
+        if removed.count > maxRemoved {
+            removed = Dictionary(uniqueKeysWithValues: removed.sorted { $0.value > $1.value }.prefix(maxRemoved).map { ($0.key, $0.value) })
+        }
+        settings.removedWords = removed
+        settings.wordsRemovedAt = removedAt
     }
 
-    /// The words this copy of the list lost to a removal since this was last asked.
+    /// The words removed in Typing insights since this was last asked, whether or not this list
+    /// had them: the journal alone may have.
     func takeRemoved() -> Set<String> {
         syncExternalChanges()
         defer { removed = [] }
@@ -273,14 +283,14 @@ final class LearnedWordsStore {
     /// change here is written at once, so the stored list is never behind this one.
     private func syncExternalChanges() {
         dropIfErased()
-        let removedAt = TypingJournalSettings(defaults: defaults).wordsRemovedAt
+        let settings = TypingJournalSettings(defaults: defaults)
+        let removedAt = settings.wordsRemovedAt
         guard removedAt > syncedRemovedAt else { return }
+        removed.formUnion(settings.removedWords.filter { $0.value > syncedRemovedAt }.keys)
         syncedRemovedAt = removedAt
-        let held = wordSet
         storage = []
         wordSet = []
         load()
-        removed.formUnion(held.subtracting(wordSet))
     }
 
     private func dropIfErased() {
