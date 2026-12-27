@@ -112,14 +112,15 @@ class TestFlightUpload(unittest.TestCase):
             check=True, capture_output=True, text=True,
         ).stdout
 
-    def run_script(self, fake, *args, script=SCRIPT):
+    def run_script(self, fake, *args, script=SCRIPT, **env):
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), AppStoreConnect)
         server.fake = fake
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             return subprocess.run(
                 [sys.executable, str(script), *args],
-                capture_output=True, text=True, timeout=60,
+                capture_output=True, text=True,
+                timeout=300,  # Only for a script that hangs. The job itself gets 10 minutes.
                 env={
                     "PATH": os.environ["PATH"],
                     "APP_STORE_CONNECT_API_URL": f"http://127.0.0.1:{server.server_port}",
@@ -127,7 +128,7 @@ class TestFlightUpload(unittest.TestCase):
                     "APP_STORE_CONNECT_API_ISSUER_ID": "ISSUER",
                     "APP_STORE_CONNECT_API_KEY_P8": self.key,
                     "TESTFLIGHT_POLL_SECONDS": "0.01",
-                    "TESTFLIGHT_PROCESSING_SECONDS": "1",
+                    **env,
                 },
             )
         finally:
@@ -140,8 +141,8 @@ class TestFlightUpload(unittest.TestCase):
             ipa.write_bytes(data)
             return self.run_script(fake, str(ipa))
 
-    def wait(self, fake):
-        return self.run_script(fake, "--wait", "up")
+    def wait(self, fake, **env):
+        return self.run_script(fake, "--wait", "up", **env)
 
     def test_uploads_every_part(self):
         fake = Fake()
@@ -196,7 +197,8 @@ class TestFlightUpload(unittest.TestCase):
         self.assertIn("rejected the build", result.stderr)
 
     def test_a_build_apple_never_finishes_with_fails(self):
-        result = self.wait(Fake(states=[{"state": "PROCESSING"}]))
+        # Out of time from the start, so no test's result depends on how fast the machine is.
+        result = self.wait(Fake(states=[{"state": "PROCESSING"}]), TESTFLIGHT_PROCESSING_SECONDS="0")
         self.assertEqual(result.returncode, 1)
         self.assertIn("hasn't finished with the build", result.stderr)
 
