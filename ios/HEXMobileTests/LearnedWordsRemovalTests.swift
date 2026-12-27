@@ -172,6 +172,20 @@ final class LearnedWordsRemovalTests: XCTestCase {
         XCTAssertEqual(settings.learnedWords, [])
     }
 
+    /// With Learn how I type off a kept word is learned all the same, so it is listed and can go.
+    func testAWordLearnedWithLearnHowITypeOffIsListedAndCanBeRemoved() throws {
+        settings.isEnabled = false
+        let engine = keyboard(journal: nil)
+        try keepTeh(on: engine)
+        XCTAssertEqual(settings.learnedWords, ["teh"])
+
+        remove("teh")
+
+        XCTAssertEqual(settings.learnedWords, [])
+        type("teh ", on: engine)
+        XCTAssertEqual(target.text, "teh teh the ")
+    }
+
     func testAKeyboardStartedAfterTheRemovalCorrectsTheWord() throws {
         let journal = newJournal()
         try keepTeh(on: keyboard(journal: journal))

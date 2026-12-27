@@ -5,15 +5,44 @@ import SwiftUI
 struct TypingInsightsView: View {
     private static let collapsedLimit = 5
 
+    /// Whether Learn how I type is on. Off, only the learned words show, and nothing without any.
+    let learns: Bool
+
     @State private var snapshot = TypingJournalSnapshot()
     @State private var disabledFixes: Set<String> = []
     @State private var showingAllFixes = false
-    @State private var learnedWords: [String] = []
+    @State private var learnedWords = TypingJournalSettings().learnedWords
     @State private var showingAllWords = false
     @State private var editingFix: TypingJournalFix?
     @State private var confirmingDelete = false
 
     var body: some View {
+        if learns || !learnedWords.isEmpty {
+            SettingsDivider()
+            Group {
+                if learns { insights } else { learnedWordsSection }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .onAppear(perform: reload)
+        }
+    }
+
+    /// Shown with Learn how I type off too: a word you keep over a correction is learned either way.
+    @ViewBuilder
+    private var learnedWordsSection: some View {
+        if !learnedWords.isEmpty {
+            section("Learned words") {
+                ForEach(visible(learnedWords, all: showingAllWords), id: \.self) { word in
+                    learnedWordRow(word)
+                }
+                showAllButton(count: learnedWords.count, isOn: $showingAllWords)
+            }
+        }
+    }
+
+    private var insights: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(summary)
                 .font(.footnote)
@@ -54,14 +83,7 @@ struct TypingInsightsView: View {
                 }
             }
 
-            if !learnedWords.isEmpty {
-                section("Learned words") {
-                    ForEach(visible(learnedWords, all: showingAllWords), id: \.self) { word in
-                        learnedWordRow(word)
-                    }
-                    showAllButton(count: learnedWords.count, isOn: $showingAllWords)
-                }
-            }
+            learnedWordsSection
 
             if !missedKeys.isEmpty {
                 section("Where you tap off-center") {
@@ -86,7 +108,6 @@ struct TypingInsightsView: View {
                 }
             }
         }
-        .onAppear(perform: reload)
         .sheet(item: $editingFix) { fix in
             TypingFixEditSheet(
                 fix: fix,
