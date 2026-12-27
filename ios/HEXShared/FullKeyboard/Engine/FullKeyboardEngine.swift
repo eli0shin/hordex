@@ -1012,10 +1012,11 @@ final class FullKeyboardEngine {
 
     /// Delete right after an autocorrection takes only the space or mark after it, as Apple's
     /// keyboard does (black box, iOS 27.2), and the strip then offers what you typed
-    /// (`offeringRevert`); Adaptive touch keeps the word's taps for that revert.
+    /// (`offeringRevert`); Adaptive touch keeps the word's taps for that revert. In Pi's prompt,
+    /// which has no strip, it puts back what you typed itself (`takesBackCorrection`).
     func deleteBackward(takesSwipeBack: Bool = true, source: String = "key") {
         if deleteHangulBackward() { return }
-        if source == "key", undoRetroactiveRepairIfNeeded() { return }
+        if source == "key", undoRetroactiveRepairIfNeeded() || takesBackCorrection() { return }
         // The held space is a boundary question that deletes nothing: ask it before forgetting
         // what Hex typed, and keep the record when it answers, as the text has not changed.
         if takesSwipeBack, dropsHeldSpace() { return }
@@ -1163,7 +1164,7 @@ final class FullKeyboardEngine {
         let decodeStarted = DispatchTime.now().uptimeNanoseconds
         defer { spaceDecodeUs = Int((DispatchTime.now().uptimeNanoseconds - decodeStarted) / 1_000) }
         let before = typingContext ?? ""
-        guard let token = AutocorrectEngine.currentToken(in: before) else { return false }
+        guard let token = AutocorrectEngine.currentToken(in: before), !endsInCode(before) else { return false }
         if field.takesWords, target.autocorrectionType != .no,
            let undone = autocorrect.consumeDismantledRetype(beforeInput: before) {
             typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))])
@@ -1263,6 +1264,7 @@ final class FullKeyboardEngine {
         let before = typingContext ?? ""
         let anchor = before.range(of: corrected, options: .backwards).map { String(before[..<$0.upperBound]) } ?? before
         autocorrect.recordAppliedCorrection(original: original, corrected: corrected, anchor: anchor, changes: changes)
+        retroactiveRepair.correctionIsFresh = true
     }
 
     /// The taps of the word being typed when every letter came from a key, else nil.

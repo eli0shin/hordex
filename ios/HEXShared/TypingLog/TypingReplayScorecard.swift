@@ -373,7 +373,7 @@ nonisolated struct TypingReplayScorecard: Sendable, Encodable {
     private static func revertSource(_ value: String?) -> String {
         switch value {
         case "strip": "strip"
-        case "backspace_retroactive": "backspace"
+        case "backspace", "backspace_retroactive": "backspace"
         case "retype": "retype"
         default: "other"
         }
