@@ -233,6 +233,7 @@ final class UndoneCorrectionsTests: XCTestCase {
                 XCTAssertEqual(target.text, edited)
                 type(" ", on: engine)
                 XCTAssertEqual(target.text, edited + " ")
+                TypingJournal.removeLearnedWord("teh", in: directory, settings: settings)
             }
         }
     }

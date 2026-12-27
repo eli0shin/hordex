@@ -1752,14 +1752,14 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(typed("see Independant "), "see Independant ", "a capital typed by hand mid-sentence says a name")
         // Glued to a mark before it, it may be part of something else.
         XCTAssertEqual(typed("ok,independant "), "ok,independant ")
-        // Kept once: never again this session.
+        // Undone once: it stays there, and is corrected the next time.
         XCTAssertEqual(typed("independant "), "independent ")
         tap(.delete)
         engine.acceptSuggestion(engine.suggestions[0])
         tap(.space)
         XCTAssertEqual(target.text, "independant ")
         typeWord("independant ")
-        XCTAssertEqual(target.text, "independant independant ", "kept: left alone for the session")
+        XCTAssertEqual(target.text, "independant independent ", "one undo doesn't teach it")
     }
     func testSpatialAutocorrectReadsTapsWithTheWordBefore() throws {
         try useDecoder()
