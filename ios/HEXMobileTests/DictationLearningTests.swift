@@ -458,7 +458,7 @@ final class TypingJournalLearningTests: XCTestCase {
         XCTAssertTrue(snapshot.dictationFixes.isEmpty)
     }
 
-    func testTypingLearningNeedsTwoMatchingFixesAndTwoRejections() {
+    func testTypingLearningNeedsTwoMatchingFixesAndATap() {
         func correction(_ kind: TypingJournalCorrection.Kind, _ typed: String, _ final: String) -> TypingJournalCorrection {
             TypingJournalCorrection(kind: kind, typed: typed, final: final, at: 0)
         }
@@ -471,7 +471,7 @@ final class TypingJournalLearningTests: XCTestCase {
             correction(.undone, "Bob", "bpb"),
         ])
         XCTAssertEqual(learning.typos, ["thw": "the"], "completions, single fixes, and two-way typos aren't learned")
-        XCTAssertEqual(learning.rejected, ["kit", "bpb"])
+        XCTAssertEqual(learning.rejected, ["kit"], "an undo alone keeps nothing")
     }
 
     /// TestFlight (build 142): Learn how I type listed "Sunda → Saturday" beside real fixes, a
@@ -538,7 +538,7 @@ final class TypingJournalLearningTests: XCTestCase {
             }
         }
         type("teh ")
-        XCTAssertEqual(target.text, "teh ", "an autocorrection you turned down twice never applies again")
+        XCTAssertEqual(target.text, "teh ", "an autocorrection you tapped away never applies again")
         type("hexx ")
         XCTAssertEqual(target.text, "teh hex ", "a typo you fixed the same way twice is fixed on space")
 

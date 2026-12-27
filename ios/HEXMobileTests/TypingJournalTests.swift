@@ -159,7 +159,7 @@ final class TypingJournalPersistenceTests: XCTestCase {
             "rejected autocorrections stay intact"
         )
         XCTAssertEqual(TypingLearning.derive(from: stored.corrections).typos, ["meducino": "Mendocino"])
-        XCTAssertEqual(TypingLearning.derive(from: stored.corrections).rejected, ["teh", "yuma"])
+        XCTAssertEqual(TypingLearning.derive(from: stored.corrections).rejected, ["yuma"])
         XCTAssertEqual(journal.typingLearning.typos, ["meducino": "Mendocino"])
         XCTAssertEqual(journal.typingLearning(for: .english).typos, ["meducino": "Mendocino"])
     }

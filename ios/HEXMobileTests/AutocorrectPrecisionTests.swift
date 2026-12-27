@@ -69,9 +69,9 @@ final class AutocorrectPrecisionTests: XCTestCase {
         XCTAssertEqual(target.text, "open backwindow ")
         XCTAssertEqual(journal.current.corrections.filter { $0.kind == .undone && $0.final == "backwindow" }.count, 1)
 
-        // 3. Typing it again later in the same session stays suppressed too.
+        // 3. Typed again later it is corrected again: one undo doesn't teach it.
         typeWord("and backwindow ")
-        XCTAssertEqual(target.text, "open backwindow and backwindow ")
+        XCTAssertEqual(target.text, "open backwindow and back window ")
     }
 
     func testBackspaceRetypeUndoHandlesTwoWordRevisionsLongEmojiPrefixesAndNeverLeaksAcrossSendsOrFields() throws {

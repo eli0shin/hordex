@@ -400,14 +400,14 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(target.text, "the")
         XCTAssertEqual(engine.suggestions.first, KeyboardSuggestion(displayText: "teh", replacement: "teh", kind: .revert))
 
-        // 3. Tapping it puts back `teh` (no space) and suppresses it for this session: space keeps it.
+        // 3. Tapping it puts back `teh` (no space) and leaves it alone there: space keeps it.
         engine.acceptSuggestion(engine.suggestions[0])
         XCTAssertEqual(target.text, "teh")
         tap(.space)
         XCTAssertEqual(target.text, "teh ")
 
-        // 4. The first revert already persisted it; another keep remains idempotent.
-        XCTAssertTrue(LearnedWordsStore(defaults: defaults).contains("teh"))
+        // 4. One revert doesn't learn it; tapping it as typed does, at once.
+        XCTAssertFalse(LearnedWordsStore(defaults: defaults).contains("teh"))
         typeWord("teh")
         engine.acceptSuggestion(engine.suggestions[0])
         XCTAssertEqual(target.text, "teh teh ")
@@ -1752,14 +1752,14 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(typed("see Independant "), "see Independant ", "a capital typed by hand mid-sentence says a name")
         // Glued to a mark before it, it may be part of something else.
         XCTAssertEqual(typed("ok,independant "), "ok,independant ")
-        // Kept once: never again this session.
+        // Undone once: it stays there, and is corrected the next time.
         XCTAssertEqual(typed("independant "), "independent ")
         tap(.delete)
         engine.acceptSuggestion(engine.suggestions[0])
         tap(.space)
         XCTAssertEqual(target.text, "independant ")
         typeWord("independant ")
-        XCTAssertEqual(target.text, "independant independant ", "kept: left alone for the session")
+        XCTAssertEqual(target.text, "independant independent ", "one undo doesn't teach it")
     }
     func testSpatialAutocorrectReadsTapsWithTheWordBefore() throws {
         try useDecoder()

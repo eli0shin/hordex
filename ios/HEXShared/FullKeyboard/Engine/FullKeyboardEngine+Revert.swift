@@ -6,7 +6,8 @@ import UIKit
 /// slot offers it instead, highlighted with the same arrow (`KeyboardSuggestion.Kind.revert`);
 /// tapping it puts back what you typed, without the space, and space after that keeps it. For a
 /// retroactive `t-1` repair, both 1-tap Backspace and the strip's revert pill immediately restore
-/// `w_{t-1}` while preserving `w_t` and suppressing re-flipping in the current session.
+/// `w_{t-1}` while preserving `w_t`. What an undo puts back isn't corrected again there
+/// (`AutocorrectEngine.tookBack`).
 @MainActor
 extension FullKeyboardEngine {
     /// `suggestions` with the revert in the left slot, in place of the word as it reads (which
@@ -68,12 +69,9 @@ extension FullKeyboardEngine {
             }
             target.insertText(rendered)
         }
+        syncPutBack()
+        autocorrect.tookBack(correction.changes, leaving: correction.original, after: prefix ?? "")
         for change in correction.changes {
-            if change.isRetroactiveRevision {
-                retroactiveRepair.suppress(wrong: change.from, right: change.to)
-            } else {
-                autocorrect.suppressAndKeep(change.from)
-            }
             learning?.record(.undone, typed: change.to, final: change.from, language: change.language?.rawValue)
         }
         lastSpaceAt = nil
@@ -93,8 +91,8 @@ extension AutocorrectEngine {
             let to: String
             /// The language the fix was made in, for what the keys learn from reverting it.
             var language: KeyboardLanguage? = nil
-            /// True when `from -> to` was a context-dependent `t-1` repair (session-suppressed only).
-            var isRetroactiveRevision = false
+            /// You undid this one and put it back: undoing it again is no separate undo.
+            var wasUndone = false
         }
 
         /// What you typed ("teh", "well see", "ofthe").

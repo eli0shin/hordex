@@ -1,14 +1,16 @@
 import Foundation
 
 /// The words Hex learned to leave alone and to read your taps as, bounded to 10,000 words /
-/// 256 KiB per list in the App Group: a word you kept over an autocorrection (the first keep
-/// persists words of three or more letters and known two-letter words; unknown two-letter
-/// tokens require two keeps), or one no dictionary knows that you typed and left to stand in three
+/// 256 KiB per list in the App Group: a word you kept over an autocorrection by tapping it (the
+/// first keep persists words of three or more letters and known two-letter words; unknown
+/// two-letter tokens require two keeps), one whose correction you undid three times
+/// (`recordUndo`), or one no dictionary knows that you typed and left to stand in three
 /// keyboard sessions. The sessions on the way (`Pending`) are counted beside the list while
 /// Learn how I type is on, so they add up across keyboard processes (iOS ends the keyboard
-/// between them more often than not); off, they live in the keyboard's memory and nothing
-/// new is stored. Delete what Hex learned removes the words and the counts, and Typing insights
-/// removes one word (`remove`); a keyboard that loaded them earlier drops its copy.
+/// between them more often than not); off, they live in the keyboard's memory. The undos on the
+/// way (`Undone`) are stored either way, as the words are. Delete what Hex learned removes the
+/// words and the counts, and Typing insights removes one word (`remove`); a keyboard that loaded
+/// them earlier drops its copy.
 @MainActor
 final class LearnedWordsStore {
     nonisolated static let defaultsKey = "keyboard.learnedWords"
@@ -21,6 +23,10 @@ final class LearnedWordsStore {
     static let sessionsToLearn = 3
     /// Explicit keeps (in any session) before an unknown two-letter token is persisted.
     static let shortWordKeepsToLearn = 2
+    /// Undos of the same correction before its word is learned: one may be a stray press.
+    static let undosToLearn = 3
+    /// Corrections with undos counted at most; past it the ones undone longest ago go first.
+    static let maxUndone = 300
     /// Words on the way at most; past it the ones seen longest ago go first.
     static let maxPending = 300
     /// Removed words remembered for the keyboards running then; past it the oldest go first.
@@ -50,6 +56,14 @@ final class LearnedWordsStore {
         }
     }
 
+    /// A correction you undid (`typed` to `corrected`, lowercased) and how many times. The list
+    /// is in the order they were last undone.
+    private struct Undone: Codable {
+        var typed: String
+        var corrected: String
+        var count = 0
+    }
+
     /// The keyboard session under way (`beginSession`): a word that stood counts once in each.
     private static var session = 0
 
@@ -65,6 +79,8 @@ final class LearnedWordsStore {
     private var storage: [String] = []
     private var wordSet: Set<String> = []
     private var pending: [String: Pending] = [:]
+    /// The undos counted without an App Group; with one, the stored ones are the only copy.
+    private var unstoredUndone: [Undone] = []
     /// The words already counted as standing in `countedSession`.
     private var counted: Set<String> = []
     private var countedSession = -1
@@ -95,7 +111,7 @@ final class LearnedWordsStore {
     }
 
     /// Whether `key` is a language's own list (`keyboard.learnedWords.<code>`) or a list's
-    /// pending counts (`….pending`): everything Delete what Hex learned removes with the
+    /// counts (`….pending`, `….undone`): everything Delete what Hex learned removes with the
     /// shared list.
     nonisolated static func isScopedKey(_ key: String) -> Bool {
         key.hasPrefix(scopedPrefix)
@@ -105,7 +121,7 @@ final class LearnedWordsStore {
     /// separately) those of every language's own list too.
     static func allWords(in defaults: UserDefaults?, everyLanguage: Bool) -> Set<String> {
         guard let defaults else { return [] }
-        let keys = everyLanguage ? storedKeys(in: defaults).filter { !$0.hasSuffix(pendingSuffix) } : [defaultsKey]
+        let keys = everyLanguage ? storedKeys(in: defaults).filter { !$0.hasSuffix(pendingSuffix) && !$0.hasSuffix(undoneSuffix) } : [defaultsKey]
         return Set(keys.flatMap { decodeWords(defaults.data(forKey: $0)) ?? [] })
     }
 
@@ -121,6 +137,10 @@ final class LearnedWordsStore {
                 guard let data, var counts = try? JSONDecoder().decode([String: Pending].self, from: data),
                       counts.removeValue(forKey: word) != nil else { continue }
                 defaults.set(try? JSONEncoder().encode(counts), forKey: key)
+            } else if key.hasSuffix(undoneSuffix) {
+                let undone = decodeUndone(data)
+                guard undone.contains(where: { $0.typed == word }) else { continue }
+                defaults.set(try? JSONEncoder().encode(undone.filter { $0.typed != word }), forKey: key)
             } else if let words = decodeWords(data), words.contains(word) {
                 // An emptied list stays: a language without one starts from the shared list.
                 defaults.set(try? encoder.encode(words.filter { $0 != word }), forKey: key)
@@ -146,6 +166,7 @@ final class LearnedWordsStore {
     }
 
     private static let pendingSuffix = ".pending"
+    private static let undoneSuffix = ".undone"
 
     private static func storedKeys(in defaults: UserDefaults) -> [String] {
         [defaultsKey] + defaults.dictionaryRepresentation().keys.filter(isScopedKey)
@@ -154,6 +175,10 @@ final class LearnedWordsStore {
     private static func decodeWords(_ data: Data?) -> [String]? {
         guard let data, data.count <= maxBytes else { return nil }
         return try? JSONDecoder().decode([String].self, from: data)
+    }
+
+    private static func decodeUndone(_ data: Data?) -> [Undone] {
+        data.flatMap { try? JSONDecoder().decode([Undone].self, from: $0) } ?? []
     }
 
     private static var encoder: JSONEncoder {
@@ -188,7 +213,37 @@ final class LearnedWordsStore {
         return pending[word.lowercased()]
     }
 
-    /// Records an explicit keep (via `"quoted"` chip or Backspace-revert). Words of three or
+    /// Counts an undo of the correction of `raw` to `corrected`, and learns the word at the
+    /// third of the same one. True when it is in the learned list after this call.
+    @discardableResult
+    func recordUndo(_ raw: String, of corrected: String) -> Bool {
+        syncExternalChanges()
+        let typed = raw.lowercased(), corrected = corrected.lowercased()
+        guard !typed.isEmpty, typed.count <= 40 else { return false }
+        guard !wordSet.contains(typed) else { return true }
+        var all = undone
+        var entry = Undone(typed: typed, corrected: corrected)
+        if let index = all.firstIndex(where: { $0.typed == typed && $0.corrected == corrected }) {
+            entry = all.remove(at: index)
+        }
+        entry.count += 1
+        guard entry.count < Self.undosToLearn else {
+            learn(typed)
+            return true
+        }
+        undone = Array((all + [entry]).suffix(Self.maxUndone))
+        return false
+    }
+
+    private var undone: [Undone] {
+        get { defaults.map { Self.decodeUndone($0.data(forKey: storageKey + Self.undoneSuffix)) } ?? unstoredUndone }
+        set {
+            guard let defaults else { return unstoredUndone = newValue }
+            defaults.set(try? JSONEncoder().encode(newValue), forKey: storageKey + Self.undoneSuffix)
+        }
+    }
+
+    /// Records an explicit keep (the `"quoted"` chip in the strip). Words of three or
     /// more letters and known two-letter words persist on the first keep; an unknown two-letter
     /// token requires `shortWordKeepsToLearn` keeps (in any session) before being learned.
     /// Returns true when the word is in the learned list after this call.
@@ -267,6 +322,8 @@ final class LearnedWordsStore {
         }
         save()
         if wasPending { writePending() }
+        let undone = undone
+        if undone.contains(where: { $0.typed == key }) { self.undone = undone.filter { $0.typed != key } }
     }
 
     private var today: Int {

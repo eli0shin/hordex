@@ -45,6 +45,8 @@ final class FullKeyboardEngine {
     var hostShadow: HostShadowText?
     /// Re-entrant synchronous `textDidChange` guard depth while Hex mutates `target`.
     var ownEditDepth = 0
+    /// The slide on delete under way, which may still type back what it deleted.
+    weak var deleteSlide: DeleteWordSwipe?
     /// Active field routing state captured in `configureForField()` so `.text` sub-field switches reset cleanly.
     var activeRoute: KeyboardFieldRoute?
     var activeTakesEmoji = true
@@ -217,7 +219,7 @@ final class FullKeyboardEngine {
             guard language != oldValue else { return }
             commitHangulComposition()
             cancelAllTouches()
-            retroactiveRepair.resetForLanguage()
+            retroactiveRepair.resetForField()
             autocorrect.setLanguage(language)
             rebuildLayout(cause: "language")
             refreshSuggestions()
@@ -359,6 +361,7 @@ final class FullKeyboardEngine {
     /// Call after the text or the cursor changed (including UIKit's per-keystroke echoes).
     func textDidChange() {
         adoptLazyDocumentIdentifierIfNeeded()
+        syncPutBack()
         commitHangulIfHostMoved()
         if isOwnEditEcho {
             let alreadyRefreshed = hostShadow?.refreshedSuggestions == true
@@ -1022,6 +1025,7 @@ final class FullKeyboardEngine {
         // The held space is a boundary question that deletes nothing: ask it before forgetting
         // what Hex typed, and keep the record when it answers, as the text has not changed.
         if takesSwipeBack, dropsHeldSpace() { return }
+        syncPutBack()
         retroactiveRepair.clearTransient()
         // Right after a swipe, delete takes back its whole word (and the space it added),
         // unless its experiment asks for one character at a time, as anywhere else.
@@ -1169,8 +1173,9 @@ final class FullKeyboardEngine {
         guard let token = AutocorrectEngine.currentToken(in: before), !endsInCode(before) else { return false }
         if field.takesWords, target.autocorrectionType != .no,
            let undone = autocorrect.consumeDismantledRetype(beforeInput: before) {
-            typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))])
-            for change in undone {
+            let fresh = undone.filter { !$0.wasUndone }
+            if !fresh.isEmpty { typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))]) }
+            for change in fresh {
                 learning?.record(.undone, typed: change.to, final: change.from, language: change.language?.rawValue)
             }
             return false
@@ -1360,6 +1365,7 @@ final class FullKeyboardEngine {
     /// `source` names the edit in typing logs; nil when the caller writes its own line.
     func insert(_ text: String, source: String?, at point: CGPoint? = nil) {
         commitHangulComposition()
+        syncPutBack()
         retroactiveRepair.clearTransient()
         swipedWord = nil
         // Anything but the next word's letters ends the chance to revise the word before.
@@ -1403,8 +1409,7 @@ final class FullKeyboardEngine {
     /// Hands what the journal learned (typos, rejected corrections) to autocorrect;
     /// nothing while Learn how I type is off. Words removed in Typing insights go either way.
     private func syncLearning() {
-        let removed = autocorrect.syncRemovedWords()
-        if !removed.isEmpty { retroactiveRepair.unsuppress(removed) }
+        autocorrect.syncRemovedWords()
         autocorrect.applyLearning(
             journal?.typingLearning(for: autocorrect.language) ?? TypingLearning(),
             partner: autocorrect.partner.flatMap { journal?.typingLearning(for: $0.language) }

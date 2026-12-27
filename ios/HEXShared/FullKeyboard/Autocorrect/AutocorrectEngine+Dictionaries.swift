@@ -211,7 +211,8 @@ extension AutocorrectEngine {
             for mark in ["'", "\u{2019}"] where before.hasSuffix("i" + mark + end) {
                 let typed = "i" + mark + end, previous = before.dropLast(typed.count).last
                 guard !(previous.map { $0.isLetter || $0.isNumber || $0 == "'" || $0 == "\u{2019}" } ?? false),
-                      !suppressedInSession.contains(typed), !learning.rejected.contains(typed) else { return nil }
+                      !suppressedInSession.contains(typed), !learning.rejected.contains(typed),
+                      !learnedWords.contains(typed), !isPutBack(before) else { return nil }
                 return (typed, "I" + mark + end)
             }
         }

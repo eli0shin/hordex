@@ -65,7 +65,7 @@ extension AutocorrectEngine {
         guard lead.map({ $0.isWhitespace || "([{\"'".contains($0) }) ?? true else { return nil }
         let lower = token.lowercased()
         guard !suppressedInSession.contains(lower), !learning.rejected.contains(lower), !learnedWords.contains(lower),
-              !Self.shorthandAllowlist.contains(lower), !knowsAsTyped(token), properNoun(for: token) == nil,
+              !isPutBack(before), !Self.shorthandAllowlist.contains(lower), !knowsAsTyped(token), properNoun(for: token) == nil,
               workingPartner?.knowsAsTyped(token) != true else { return nil }
         if let model = contextModel ?? decoder?.model, model.language == language.rawValue, model.index(of: lower) != nil { return nil }
         self.beforeInput = before

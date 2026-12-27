@@ -29,7 +29,7 @@ final class MobileTypingPolicyTests: XCTestCase {
         XCTAssertNil(fresh.replacementOnSpace(beforeInput: "teh", field: .text, autocorrectionType: .default))
     }
 
-    func testFirstQuotedKeepAndImmediateRevertBothPersistWithAsyncStrip() throws {
+    func testFirstQuotedKeepPersistsAndOneRevertDoesNotWithAsyncStrip() throws {
         for revert in [false, true] {
             let name = "AsyncKeep-" + UUID().uuidString
             let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -60,8 +60,9 @@ final class MobileTypingPolicyTests: XCTestCase {
             }
             engine.acceptSuggestion(try XCTUnwrap(engine.suggestions.first))
             let fresh = autocorrect(defaults: defaults)
-            XCTAssertTrue(fresh.learnedWords.contains("teh"))
-            XCTAssertNil(fresh.replacementOnSpace(beforeInput: "teh", field: .text, autocorrectionType: .default))
+            XCTAssertEqual(fresh.learnedWords.contains("teh"), !revert)
+            let fix = fresh.replacementOnSpace(beforeInput: "teh", field: .text, autocorrectionType: .default)
+            XCTAssertEqual(fix?.replacement, revert ? "the" : nil)
         }
     }
     func testKeptWordsLoadTenThousandUsingExistingJSONFormat() throws {
@@ -295,7 +296,7 @@ final class MobileTypingPolicyTests: XCTestCase {
         XCTAssertEqual(background.suggestions, immediate.suggestions, "Space publishes current next-word predictions, not old lexical readings")
     }
 
-    func testUnknownTwoLetterTokenRequiresTwoExplicitKeepsAcrossSessions() throws {
+    func testUnknownTwoLetterTokenRequiresTwoExplicitKeepsOrThreeUndosAcrossSessions() throws {
         let name = "TwoLetterKeep-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
@@ -325,28 +326,25 @@ final class MobileTypingPolicyTests: XCTestCase {
             }
         }
 
-        // Session 1: revert "is" -> "js" once; pending keeps == 1, not yet learned.
-        let (t1, e1) = makeEngine()
-        try typeLowJs(e1)
-        XCTAssertEqual(t1.text, "that is ")
-        e1.deleteBackward()
-        let revert1 = try XCTUnwrap(e1.suggestions.first { $0.kind == .revert })
-        e1.acceptSuggestion(revert1)
-        XCTAssertEqual(t1.text, "that js")
-        XCTAssertFalse(LearnedWordsStore(defaults: defaults).contains("js"))
-        XCTAssertEqual(LearnedWordsStore(defaults: defaults).pendingCounts(for: "js")?.keeps, 1)
+        // Each fresh engine corrects "that js" -> "that is" until its third undo.
+        for undo in 1 ... 3 {
+            let (target, engine) = makeEngine()
+            try typeLowJs(engine)
+            XCTAssertEqual(target.text, "that is ")
+            engine.deleteBackward()
+            engine.acceptSuggestion(try XCTUnwrap(engine.suggestions.first { $0.kind == .revert }))
+            XCTAssertEqual(target.text, "that js")
+            XCTAssertEqual(LearnedWordsStore(defaults: defaults).contains("js"), undo == 3)
+        }
 
-        // Session 2: fresh engine still corrects "that js" -> "that is"; second keep persists it.
-        let (t2, e2) = makeEngine()
-        try typeLowJs(e2)
-        XCTAssertEqual(t2.text, "that is ")
-        e2.deleteBackward()
-        let revert2 = try XCTUnwrap(e2.suggestions.first { $0.kind == .revert })
-        e2.acceptSuggestion(revert2)
-        XCTAssertTrue(LearnedWordsStore(defaults: defaults).contains("js"))
-        XCTAssertNil(LearnedWordsStore(defaults: defaults).pendingCounts(for: "js"))
+        // Tapping it needs two keeps.
+        let tapped = LearnedWordsStore(defaults: defaults)
+        XCTAssertFalse(tapped.recordExplicitKeep("tk"))
+        XCTAssertEqual(LearnedWordsStore(defaults: defaults).pendingCounts(for: "tk")?.keeps, 1)
+        XCTAssertTrue(tapped.recordExplicitKeep("tk"))
+        XCTAssertNil(LearnedWordsStore(defaults: defaults).pendingCounts(for: "tk"))
 
-        // Session 3: once learned after two keeps, "that js" stays literal.
+        // Once learned, "that js" stays literal.
         let (t3, e3) = makeEngine()
         try typeLowJs(e3)
         XCTAssertEqual(t3.text, "that js ")
@@ -370,15 +368,16 @@ final class MobileTypingPolicyTests: XCTestCase {
         let decoded = try JSONDecoder().decode([String: LearnedWordsStore.Pending].self, from: legacy)
         XCTAssertEqual(decoded["moonquill"], LearnedWordsStore.Pending(sessions: 2, keeps: 0, day: 20795))
 
-        // TypingLearning.derive requires two rejections for 2-letter tokens, one for 3+.
+        // TypingLearning.derive requires two taps for 2-letter tokens, one for 3+, and no undo counts.
         let derived1 = TypingLearning.derive(from: [
+            TypingJournalCorrection(kind: .keptTyped, typed: "is", final: "js", at: 1),
             TypingJournalCorrection(kind: .undone, typed: "is", final: "js", at: 1),
-            TypingJournalCorrection(kind: .undone, typed: "the", final: "teh", at: 2),
+            TypingJournalCorrection(kind: .keptTyped, typed: "the", final: "teh", at: 2),
         ])
         XCTAssertFalse(derived1.rejected.contains("js"))
         XCTAssertTrue(derived1.rejected.contains("teh"))
         let derived2 = TypingLearning.derive(from: [
-            TypingJournalCorrection(kind: .undone, typed: "is", final: "js", at: 1),
+            TypingJournalCorrection(kind: .keptTyped, typed: "is", final: "js", at: 1),
             TypingJournalCorrection(kind: .keptTyped, typed: "is", final: "js", at: 2),
         ])
         XCTAssertTrue(derived2.rejected.contains("js"))

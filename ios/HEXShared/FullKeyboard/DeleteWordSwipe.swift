@@ -29,11 +29,11 @@ final class DeleteWordSwipe {
     /// is. True once the slide is active.
     @discardableResult
     func move(to x: CGFloat) -> Bool {
-        let before = engine.textBefore
         let wanted = max(0, Int(((startX - x) / step).rounded(.down)))
         if !isActive {
             guard wanted > 0 else { return false }
             isActive = true
+            engine.deleteSlide = self
             engine.typingLog?.ui("delete_swipe_start", [TypingLogField("id", .int(touchID))])
         }
         var changed = false
@@ -53,7 +53,11 @@ final class DeleteWordSwipe {
         }
         if changed {
             engine.textDidChange()
-            engine.autocorrect.noteDeleteAcrossCorrection(beforeDelete: before, afterDelete: engine.textBefore)
+            // The word at the cursor when the finger lifts here, however far the slide went.
+            if let last = deleted.last {
+                let after = engine.textBefore ?? ""
+                engine.autocorrect.noteDeleteAcrossCorrection(beforeDelete: after + SmartPunctuation.plain(last), afterDelete: after)
+            }
             engine.onEdit?()
         }
         return true
@@ -68,6 +72,8 @@ final class DeleteWordSwipe {
         ])
         engine.typingLog?.context("delete_swipe")
         deleted.removeAll()
+        engine.deleteSlide = nil
+        engine.syncPutBack()
     }
 
     private func deleteWord() -> Bool {

@@ -185,14 +185,16 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   already holds is not counted, listed or applied. A typo you fixed the same way
   twice (never a completion, never fixed two ways) becomes a fix on space, only
   a suggestion when what you typed is a real word; an autocorrection you turned
-  down twice never applies again (`TypingLearning`, read by `AutocorrectEngine`).
+  down by tapping what you typed never applies again (`TypingLearning`, read by
+  `AutocorrectEngine`). An undo is recorded but blocks nothing: undos count toward your
+  own words, below.
   Words the same letters spell with and without an apostrophe ("its" and "it's", "id" and
   "I'd", "were" and "we're", "well" and "we'll") are the exception: you mean each in some
   sentence, so a fix, undo or keep between them only leans the choice the words around
   them make, by ln((times you ended with the apostrophe + 1) / (times without + 1)) nats,
-  at most 4 (`TypingLearning.apostropheLean`), and a keep holds for the session but never
-  joins your own words. Twenty "its" to "it's" fixes lean about 3 nats: "Its fine" and
-  "what its learned" become "it's" while "wagged its tail" and "on its way" stay. Dax's
+  at most 4 (`TypingLearning.apostropheLean`), and a keep holds for the session, an undo
+  where the word stands, but neither ever joins your own words. Twenty "its" to "it's"
+  fixes lean about 3 nats: "Its fine" and "what its learned" become "it's" while "wagged its tail" and "on its way" stay. Dax's
   Typing insights listed "its → it's 20×" while "its" never changed, as a real word only
   ever got the fix as a suggestion and one undo blocked it everywhere. A lean of 1 nat or
   more also lets the words' costs decide without a word pair the typing model knows. Only
@@ -202,12 +204,17 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   removed on its own without erasing everything.
 - **Your own words (`LearnedWordsStore`, `keyboard.learnedWords` in the App Group):**
   words space leaves alone and reads your slips as ("moonquikl" becomes "moonquill"),
-  10,000 at most. A word gets there two ways. Kept over an autocorrection (tapping what
-  you typed in the strip, taking a correction back, or erasing it and typing the word
-  again): the first keep stores words of three or more letters and known two-letter words,
-  with Learn how I type on or off, while an unknown two-letter token requires two keeps in
-  any session (counted beside the list in `pending` while Learn how I type is on; `TypingLearning`
-  likewise requires two rejections below three letters). Or, while Learn how I
+  10,000 at most. A word gets there three ways. Kept over an autocorrection by tapping what
+  you typed in the strip: the first keep stores words of three or more letters and known
+  two-letter words, with Learn how I type on or off, while an unknown two-letter token
+  requires two keeps in any session (counted beside the list in `pending` while Learn how I
+  type is on; `TypingLearning` likewise requires two taps below three letters). Or at the
+  third undo of the same correction, the same word corrected to the same one (delete or the
+  strip's revert, or erasing the correction and typing the word again): one undo may be a
+  stray press, so until then the word is corrected again the next time it is typed. The undos
+  are counted beside the list (`keyboard.learnedWords.undone`, the last 300 corrections
+  undone), with Learn how I type on or off, and undoing one put back from the strip is not
+  another undo (`LearnedWordsStore.recordUndo`). Or, while Learn how I
   type is on, typed as it is and left to stand in three keyboard sessions (one each time
   the keys meet a field): a word no dictionary, typing model, Contacts name, text
   replacement or vocabulary entry knows (`AutocorrectEngine.isOwnWordCandidate`), three to
@@ -245,11 +252,10 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   its own counts. Delete what Hex learned erases the words and the counts, in a running
   keyboard too. Typing insights lists the learned words alphabetically (with Learn each
   language separately on, every language's), Learn how I type on or off and with none too, and
-  among them the words only the journal has a turned-down autocorrection for (a fix taken back
-  after the next word, "form the" to "from the"), each with an x that forgets it
-  (`TypingJournal.removeLearnedWord`): the word leaves every list with its counts, and the
-  autocorrections turned down for it leave the journal, which alone would keep it
-  uncorrected. The removal is stamped and the last 100 words removed are
+  among them the words only the journal has a tap over an autocorrection for, each with an x
+  that forgets it (`TypingJournal.removeLearnedWord`): the word leaves every list with its
+  counts, and the autocorrections turned down for it leave the journal, where a tap alone
+  would keep it uncorrected. The removal is stamped and the last 100 words removed are
   kept with it (`typingJournal.wordsRemovedAt` and `.removedWords`), so a running
   keyboard reloads its list before using or writing it, and corrects the word again even if
   it was kept in the same session, whether its list or only its journal had it.
@@ -1773,7 +1779,11 @@ As on Apple's keyboard (black box,
 iOS 27.2), delete takes only the space or mark after the corrected words, and the strip's
 left slot offers what you typed, highlighted with an undo arrow (Apple's text view shows
 it in a bubble under the word, which a keyboard can't draw); tapping it puts that back,
-without the space, and turns the fix down for the session. Space keeps the fix. The offer
+without the space. What an undo puts back is left alone for as long as it stands there
+(`AutocorrectEngine.PutBack`): space, the next word or a cursor that comes back doesn't
+correct it, nor does an edit to the text before it, and erased with delete and typed there
+again it stays too (that is no other undo). Typed anywhere else, or in the next message, it is
+corrected as before, until its third undo makes it one of your own words. Space keeps the fix. The offer
 comes back whenever the cursor is at the end of the latest autocorrection again, revisions
 ("well see" to "we'll see") and joins included. Text replacements offer none, as on Apple's.
 

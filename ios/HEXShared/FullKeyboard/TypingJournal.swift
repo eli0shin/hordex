@@ -50,8 +50,7 @@ struct TypingJournalSettings {
 
     /// The words Typing insights lists, alphabetically and each once: every word left as typed
     /// because of you. Those of the list in use, or of every language's, and those only `journal`
-    /// has: a fix you took back after typing the next word ("form the" to "from the") leaves
-    /// "form" alone from then on without putting it in a list.
+    /// has (`TypingLearning.rejected`).
     @MainActor
     func learnedWords(with journal: TypingJournalSnapshot) -> [String] {
         LearnedWordsStore.allWords(in: defaults, everyLanguage: learnsPerLanguage)
@@ -318,7 +317,7 @@ final class TypingJournal {
     ) {
         settings.removeLearnedWord(word)
         let key = word.lowercased()
-        removeCorrections(in: directory, settings: settings) { $0.rejectedWord == key }
+        removeCorrections(in: directory, settings: settings) { $0.turnedDownWord == key }
     }
 
     private static func removeCorrections(

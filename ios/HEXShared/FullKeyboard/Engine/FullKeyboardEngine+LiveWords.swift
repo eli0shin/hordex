@@ -256,7 +256,8 @@ extension AutocorrectEngine {
         syncUserWords()
         let key = [ObjectIdentifier(model).hashValue, ownWordsRevision, suppressedInSession.count, learning.rejected.count]
         if let cached, cached.key == key { return cached }
-        let words = (decoder?.userWords.texts ?? []) + suppressedInSession + learning.rejected + Self.shorthandAllowlist
+        let words = (decoder?.userWords.texts ?? []) + learnedWords.words.filter { !mayOffer($0) } + suppressedInSession
+            + learning.rejected + Self.shorthandAllowlist
         return (key, TypingDecoder.UserWords(words, model: model))
     }
 }
