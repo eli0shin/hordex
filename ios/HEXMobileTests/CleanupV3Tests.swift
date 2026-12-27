@@ -1037,14 +1037,14 @@ final class CleanupV3Tests: XCTestCase {
             typingJournalSettings: TypingJournalSettings(defaults: defaults)
         )
         controller.prepareModel()
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntil { controller.phase == .ready }
 
         // Enabled + casual style: passes `.parakeetV2`, `.casual`, and `["CloudSync"]`.
         settings.isEnabled = true
         controller.startRecording(keyboardJobID: "v3-on", styleOverride: .casual)
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntil { controller.phase == .recording }
         controller.finishRecording()
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntil { controller.phase == .ready }
         XCTAssertEqual(spy.calls.count, 1)
         XCTAssertEqual(spy.calls.first?.engine, .parakeetV2)
         XCTAssertEqual(spy.calls.first?.style, .casual)
@@ -1054,11 +1054,28 @@ final class CleanupV3Tests: XCTestCase {
         // Disabled: never calls `CleanupV3Cleaning.clean`, even when injected!
         settings.isEnabled = false
         controller.startRecording(keyboardJobID: "v3-off", styleOverride: .casual)
-        try await Task.sleep(for: .milliseconds(30))
+        try await waitUntil { controller.phase == .recording }
         controller.finishRecording()
-        try await Task.sleep(for: .milliseconds(50))
+        try await waitUntil { controller.phase == .ready }
         XCTAssertEqual(spy.calls.count, 1, "disabled CleanupTaggerSettings never runs CleanupV3")
         XCTAssertEqual(controller.transcript, "switch to CloudSync")
+    }
+
+    @MainActor
+    private func waitUntil(
+        seconds: Double = 30,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ condition: () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !condition() {
+            guard Date() < deadline else {
+                XCTFail("timed out", file: file, line: line)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     /// The 30 MB cleanup model downloads by itself only on Wi-Fi, so a cellular-only iPhone opts
