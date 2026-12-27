@@ -193,8 +193,8 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   sentence, so a fix, undo or keep between them only leans the choice the words around
   them make, by ln((times you ended with the apostrophe + 1) / (times without + 1)) nats,
   at most 4 (`TypingLearning.apostropheLean`), and a keep holds for the session, an undo
-  where the word stands, but neither ever joins your own words. Twenty "its" to "it's" fixes lean about 3 nats: "Its fine" and
-  "what its learned" become "it's" while "wagged its tail" and "on its way" stay. Dax's
+  where the word stands, but neither ever joins your own words. Twenty "its" to "it's"
+  fixes lean about 3 nats: "Its fine" and "what its learned" become "it's" while "wagged its tail" and "on its way" stay. Dax's
   Typing insights listed "its → it's 20×" while "its" never changed, as a real word only
   ever got the fix as a suggestion and one undo blocked it everywhere. A lean of 1 nat or
   more also lets the words' costs decide without a word pair the typing model knows. Only
