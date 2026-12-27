@@ -2,7 +2,7 @@ import UIKit
 
 /// Recording in and out: the Hex key hands its spot to the recording panel, and the words and
 /// the dots trade places behind one soft edge where the key is in the strip (a floating iPad
-/// keyboard). On an iPhone the panel takes the bottom row (`KeyboardLayout.recordingRow`).
+/// keyboard). Elsewhere the panel takes the bottom row (`KeyboardLayout.recordingRow`).
 @MainActor
 extension FullKeyboardView {
     /// Recording in and out with no shape between: the Hex key hands its spot to ✓ (the key
@@ -18,7 +18,9 @@ extension FullKeyboardView {
         let travels = animated && !StripMotion.reduced && engine.layout.key(.hex).map { $0.row < 0 } == true
         // In the bottom row the panel leaves the bar to the suggestions, which carry on alone.
         let inKeys = engine.layout.recordingRow != nil
-        let covered: [UIView] = inKeys ? [hexKey] : [stripView, hexKey]
+        // An iPad keyboard docked since the dictation started has the bar it was in to bring back.
+        let leavesBar = inKeys && !recording && stripView.holdsStill
+        let covered: [UIView] = inKeys && !leavesBar ? [hexKey] : [stripView, hexKey]
         stripView.holdsStill = !inKeys && (recording || recordingPanel != nil)
         stripView.isDictating = inKeys && recording
         syncCoveredRows()
@@ -73,6 +75,7 @@ extension FullKeyboardView {
             guard travels else {
                 endReveal(panel)
                 closeTools(animated: false)
+                hexKey.transform = .identity
                 fade(in: covered, out: [panel], duration: animated ? StripMotion.reducedFade : 0, after: finish)
                 return
             }
@@ -144,8 +147,8 @@ extension FullKeyboardView {
         panel.dotsMask?.place(bandStart: band - well.minX)
     }
 
-    /// Where the recording panel sits: an iPhone's bottom row; on an iPad the suggestion strip, full width and its height, so
-    /// neither the keyboard nor the keys move.
+    /// Where the recording panel sits: the bottom row, or on a floating iPad keyboard the suggestion
+    /// strip, full width and its height, so neither the keyboard nor the keys move.
     var recordingPanelFrame: CGRect {
         if let row = engine.layout.recordingRow { return row.band.offsetBy(dx: 0, dy: appliedLift) }
         let m = engine.layout.metrics

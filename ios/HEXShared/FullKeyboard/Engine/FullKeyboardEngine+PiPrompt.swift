@@ -36,7 +36,7 @@ extension FullKeyboardEngine {
         return Self.codeWords.contains(word.lowercased())
     }
 
-    /// `suggestions` for the bar, where Pi's prompt keeps one (an iPad, Tools in the bar): after
+    /// `suggestions` for the bar, where Pi's prompt keeps one (a floating iPad keyboard, Tools in the bar): after
     /// code a correction is only offered, not highlighted, as space won't make it.
     func offeringCode(_ suggestions: [KeyboardSuggestion], before: String?) -> [KeyboardSuggestion] {
         guard suggestions.contains(where: \.willAutoReplace), endsInCode(before) else { return suggestions }

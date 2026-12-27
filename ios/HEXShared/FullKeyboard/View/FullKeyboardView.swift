@@ -835,7 +835,7 @@ final class FullKeyboardView: UIView {
         }
         if let menu = styleMenu, let hex = layout.key(.hex) {
             menu.frame = bounds
-            menu.mayStandBeside = layout.metrics.pad == nil
+            menu.mayStandBeside = layout.metrics.pad == nil || !layout.metrics.showsBar
             menu.anchor = styleMenuTool.flatMap(toolFrame) ?? hex.frame
         }
         livePreview.layout()
@@ -957,7 +957,7 @@ final class FullKeyboardView: UIView {
         if model.hasFullAccess, model.offeredDictation != nil {
             if clipboardOffer?.leadsToAppleKeyboard != true { clipboardOffer = .dictation }
         }
-        // Nothing to paste into a dictation: an iPad's panel covers the bar, an iPhone's doesn't.
+        // Nothing to paste into a dictation: a floating iPad's panel covers the bar, the others don't.
         if stripView.isDictating { clipboardOffer = nil }
         stripOffer = clipboardOffer
         let quiet = lastDictation != nil || status != nil || clipboardOffer != nil
@@ -1030,7 +1030,7 @@ final class FullKeyboardView: UIView {
     }
 
     /// A dictation the keyboard closing cut short: where it stopped, why, and Paste. Not while
-    /// an iPhone dictates, as with the bar's own Paste.
+    /// you dictate below the bar, as with the bar's own Paste.
     private var stoppedNotice: KeyboardStripNotice? {
         guard !stripView.isDictating, let note = model.stoppedNote else { return nil }
         return KeyboardStripNotice(title: note.title, detail: note.detail, button: String(localized: "Paste"))

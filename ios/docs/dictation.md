@@ -270,8 +270,8 @@ language's model is already on the iPhone: it never downloads one. **Live words*
 one choice of three, kept in two App Group keys (`LiveDictationSettings`: Show what I say's
 and Type as I speak's, the two switches it replaced): **Off**, **In bar** (the default)
 or **Into field**. **In bar**: the full keyboard's keys go and the words so far take their place
-(`LiveDictationPreviewView`), above ✕, the dots and ✓ in the bottom row on an iPhone and under the
-recording bar on an iPad, the settled words in the keys'
+(`LiveDictationPreviewView`), above ✕, the dots and ✓ in the bottom row, or under the
+recording bar on a floating iPad keyboard, the settled words in the keys'
 ink and the tail the recogniser may still change muted, the newest line in view with
 whole lines above it. On the split keyboard (the Duo unfolded) the words
 keep a centred column no wider than 600 pt rather than reaching

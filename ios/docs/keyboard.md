@@ -48,33 +48,34 @@ still nothing opens Hex unless Open Hordex is tapped. Without Full Access a hold
 shows the Full Access hint instead of the menu, so the row isn't offered there. The dictation
 bar has no such menu: its styles and languages are trays of chips.
 
-## Dictating on an iPhone
+## Dictating with the full keyboard
 
 A dictation takes the keys' space and never changes the keyboard's height. The bottom row holds ✕
-at the left, the moving dots, and ✓, a blue key exactly where the Hex key and return were, so the
-same spot starts and finishes (`KeyboardLayout.recordingRow`; on a number pad ✓ has the Hex
-key's corner and ✕ delete's). With Live words In bar the words are above it, from the keyboard's
+at the left end, the moving dots, and ✓, a wide blue key at the right end
+(`KeyboardLayout.recordingRow`). On an iPhone that is exactly where the Hex key and return were, so
+the same spot starts and finishes; on its number pad ✓ has the Hex key's corner and ✕ delete's. A
+docked iPad looks the same, ✓ over the hide-keyboard key and the one before it, though its Hex key is
+left of the space bar. With Live words In bar the words are above it, from the keyboard's
 top; with it off the keys above stay, and so does the bar with its suggestions, but not its Paste
 or its tools. A Home-button iPhone's globe is away until the
-dictation ends. An iPad records in its bar, as before.
+dictation ends. A floating iPad keyboard records in its bar.
 
 ## Fields without a bar
 
-A field that gets no suggestions has no bar above the keys on an iPhone, as on Apple's keyboard,
+A field that gets no suggestions has no bar above the keys, as on Apple's keyboard,
 and the keyboard is shorter by it (`FullKeyboardView.wantsBar`, `KeyboardMetrics.withoutBar`):
 one with autocorrection off (Horde's terminal), a number pad, and a URL or email field. Row 1 then starts as far below the
 keyboard's edge as Apple's (25 pt upright, 6 pt turned, and 13 pt on the Duo either way up, of which
-iOS draws 5 pt upright and 7 pt turned), or as far as row 1 takes taps under a bar while you type,
+iOS draws 5 pt upright and 7 pt turned; 25 pt on a docked iPad either way up), or as far as row 1 takes taps under a bar while you type,
 whichever is more (`KeyboardMetrics.topGapWithoutBar`). iOS never delivers a tap above the
 keyboard's view, so with only Apple's room high taps on the top row typed nothing. That makes the
 keyboard taller than Apple's by 8 pt on the closed Duo upright and an iPhone turned, and 2 pt on the
 Duo turned, open or closed. The bar stays where it
 has the way to Apple's keyboard (Code from Messages, Passwords), with Settings › Labs › Tools in the
-bar on, and on an iPad.
+bar on, and on a floating iPad keyboard, whose Hex key is in it.
 
 Pi's prompt in Horde has no bar either, though words are corrected in it, so moving between it
-and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`; on an iPad both keep the
-bar). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
+and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
 `/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
 joined to a mark prose doesn't join to one ("$path", "foo(bar"), camelCase, and names autocorrect reads as
 slips ("npm", "tmux"; `codeWords`). Where the prompt has the bar, a correction of code is offered

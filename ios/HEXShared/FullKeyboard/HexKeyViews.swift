@@ -300,8 +300,8 @@ final class HexKeyRecordingPanel: UIView {
     /// The x's a live dictation keeps to on the split keyboard (`KeyboardLayout.liveColumn`):
     /// the well, ✕ and ✓ stay between them. nil: the keys' own edges.
     var column: ClosedRange<CGFloat>? { didSet { if column != oldValue { setNeedsLayout() } } }
-    /// An iPhone's bottom row, which the panel takes: ✕ at one end, ✓ as a blue key where the Hex
-    /// key and return were, and the dots between. nil in an iPad's strip.
+    /// The bottom row, which the panel takes: ✕ at one end, ✓ as a wide blue key at the other, and
+    /// the dots between. nil in a floating iPad keyboard's strip.
     var row: KeyboardLayout.RecordingRow? { didSet { if row != oldValue { setNeedsLayout() } } }
 
     init(loudness: @escaping () -> Float) {
@@ -670,8 +670,8 @@ final class HexStyleMenuView: UIView {
     var onHoverChanged: (() -> Void)?
     /// The Hex key's keycap, in this view's coordinates; the panel opens above it.
     var anchor: CGRect = .zero { didSet { setNeedsLayout() } }
-    /// An iPhone's bottom-row key has too little keyboard above it for whole rows: there the menu
-    /// stands beside the key, over the keyboard's whole height.
+    /// An iPhone's bottom-row key, or a docked iPad's with no bar, has too little keyboard above it
+    /// for whole rows: there the menu stands beside the key, over the keyboard's whole height.
     var mayStandBeside = false { didSet { if mayStandBeside != oldValue { setNeedsLayout() } } }
 
     private var page: Page = .styles
