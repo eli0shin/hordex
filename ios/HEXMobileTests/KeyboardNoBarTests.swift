@@ -82,6 +82,7 @@ final class KeyboardNoBarTests: XCTestCase {
             suggestionExecution: .immediate, target: target,
             autocorrect: AutocorrectEngine(checker: SystemTextChecker(), learnedWords: LearnedWordsStore(defaults: defaults))
         )
+        engine.autocorrect.contextModel = .bundled("en")
         var now = 100.0
         engine.clock = { now }
         engine.width = 402
@@ -137,7 +138,7 @@ final class KeyboardNoBarTests: XCTestCase {
 
     func testCodeInPisPromptStaysAsTyped() throws {
         for text in [
-            "/modle ", "/skill:teh ", "@teh ", "@src/teh ", "$teh ", "--teh ", "=teh ", "foo(teh ", "foo_teh ", "fooTeh ",
+            "/modle ", "/skill:teh ", "@teh ", "@src/teh ", "$teh ", "--teh ", "=teh ", "foo(teh ", "foo_teh ", "fooTeh ", "isLinux ",
             "npm run ", "tmux ", "argv, ", "herdr ", "impl ", "usize ",
         ] {
             XCTAssertEqual(try typed(text, in: promptField()), text)
@@ -145,6 +146,7 @@ final class KeyboardNoBarTests: XCTestCase {
         XCTAssertEqual(try typed("teh ", in: promptField("run `")), "run `teh ")
         XCTAssertEqual(try typed("(teh ", in: promptField()), "(the ")
         XCTAssertEqual(try typed("npm ", in: NoBarTarget()), "nom ", "as before in other apps")
+        XCTAssertEqual(try typed("isLinux ", in: NoBarTarget()), "is Linux ")
 
         let target = promptField()
         target.autocorrectionType = .no

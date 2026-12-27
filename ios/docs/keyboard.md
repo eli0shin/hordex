@@ -76,7 +76,7 @@ Pi's prompt in Horde has no bar either, though words are corrected in it, so mov
 and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`; on an iPad both keep the
 bar). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
 `/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
-joined to a mark prose doesn't join to one ("$path", "foo(bar"), and names autocorrect reads as
+joined to a mark prose doesn't join to one ("$path", "foo(bar"), camelCase, and names autocorrect reads as
 slips ("npm", "tmux"; `codeWords`). Everywhere else those are corrected as before.
 
 Without a bar there is no Undo dictation and no Paste (nor Paste dictation or Clipboard history).

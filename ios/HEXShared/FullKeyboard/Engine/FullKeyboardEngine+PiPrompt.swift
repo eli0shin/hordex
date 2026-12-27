@@ -24,13 +24,15 @@ extension FullKeyboardEngine {
     }
 
     /// Whether the word that ends `before` is code in Pi's prompt, which nothing corrects: joined
-    /// to a mark prose doesn't join to a word ("$path", "foo(bar", "/omw"), or one of `codeWords`.
-    /// Autocorrect already leaves camelCase, and what follows a dot, a dash or an underscore.
+    /// to a mark prose doesn't join to a word ("$path", "foo(bar", "/omw"), camelCase (elsewhere
+    /// "isLinux" becomes "is Linux"), or one of `codeWords`. Autocorrect already leaves what
+    /// follows a dot, a dash or an underscore.
     func endsInCode(_ before: String?) -> Bool {
         guard target.isPiPrompt, let before else { return false }
         let run = String(before.reversed().prefix { !$0.isWhitespace }.reversed())
         if run.contains(where: { "/@\\$=<>{}[]|~%&+*^".contains($0) }) || run.dropFirst().contains("(") { return true }
         guard let word = AutocorrectEngine.currentToken(in: before) else { return false }
+        if word.dropFirst().contains(where: \.isUppercase), word != word.uppercased() { return true }
         return Self.codeWords.contains(word.lowercased())
     }
 
