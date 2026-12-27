@@ -126,9 +126,9 @@ nonisolated enum DotScopeStage: Equatable, Sendable {
 }
 
 nonisolated struct DotScopeTuning: Equatable, Sendable {
-    static let maxColumns = 192
+    static let maxColumns = 400 // A turned 13-inch iPad's row takes 325 (`fitted`).
     static let maxRows = 21
-    static let maxDots = 4096
+    static let maxDots = 5120 // A multiple of 64: the simulator aligns each frame's dots to 256 bytes.
 
     var columns: Int = 43
     var rows: Int = 9

@@ -2,7 +2,7 @@ import UIKit
 import XCTest
 @testable import HEX
 
-/// An iPhone field with no suggestions has no bar (`FullKeyboardView+NoBar`): which fields those
+/// A field with no suggestions has no bar (`FullKeyboardView+NoBar`): which fields those
 /// are, and where notices go, without the keyboard's height changing.
 @MainActor
 final class KeyboardNoBarTests: XCTestCase {
@@ -20,12 +20,15 @@ final class KeyboardNoBarTests: XCTestCase {
         super.tearDown()
     }
 
-    private func keyboard(_ configure: (NoBarTarget) -> Void = { _ in }, fullAccess: Bool = true) -> (FullKeyboardView, NoBarTarget, KeyboardViewModel) {
+    private func keyboard(
+        _ configure: (NoBarTarget) -> Void = { _ in }, fullAccess: Bool = true, pad: KeyboardPadPlacement? = nil
+    ) -> (FullKeyboardView, NoBarTarget, KeyboardViewModel) {
         let target = NoBarTarget()
         configure(target)
         let model = KeyboardViewModel()
         model.hasFullAccess = fullAccess
         let view = FullKeyboardView(model: model, target: target)
+        view.engine.pad = pad
         view.engine.configureForField()
         view.refreshStrip()
         layout(view)
@@ -33,26 +36,53 @@ final class KeyboardNoBarTests: XCTestCase {
     }
 
     private func layout(_ view: FullKeyboardView) {
-        view.frame = CGRect(x: 0, y: 0, width: 402, height: view.preferredHeight)
+        let width: CGFloat = switch view.engine.pad {
+        case nil: 402
+        case .docked: 744
+        case .floating: 320
+        }
+        view.frame = CGRect(x: 0, y: 0, width: width, height: view.preferredHeight)
         view.setNeedsLayout()
         view.layoutIfNeeded()
     }
 
     private func terminal(_ target: NoBarTarget) { target.autocorrectionType = .no }
 
+    /// The iPhone and the docked iPad, which are alike here.
+    private let devices: [KeyboardPadPlacement?] = [nil, .docked(.mini)]
+
     func testOnlyFieldsWithSuggestionsHaveABar() {
-        XCTAssertTrue(keyboard().0.engine.showsBar)
-        XCTAssertFalse(keyboard(terminal).0.engine.showsBar, "Horde's terminal")
-        XCTAssertFalse(keyboard { $0.keyboardType = .numberPad }.0.engine.showsBar)
-        XCTAssertFalse(keyboard { $0.keyboardType = .URL }.0.engine.showsBar)
-        XCTAssertTrue(keyboard { $0.keyboardType = .webSearch }.0.engine.showsBar)
-        XCTAssertTrue(keyboard { $0.textContentType = .username; $0.autocorrectionType = .no }.0.engine.showsBar, "the way to Apple's Passwords")
+        for pad in devices {
+            func shows(_ configure: (NoBarTarget) -> Void = { _ in }) -> Bool {
+                let view = keyboard(configure, pad: pad).0
+                XCTAssertEqual(view.engine.layout.metrics.showsBar, view.engine.showsBar)
+                return view.engine.showsBar
+            }
+            XCTAssertTrue(shows())
+            XCTAssertFalse(shows(terminal), "Horde's terminal")
+            XCTAssertFalse(shows { $0.keyboardType = .numberPad })
+            XCTAssertFalse(shows { $0.keyboardType = .URL })
+            XCTAssertTrue(shows { $0.keyboardType = .webSearch })
+            XCTAssertTrue(shows { $0.textContentType = .username; $0.autocorrectionType = .no }, "the way to Apple's Passwords")
+        }
+    }
+
+    /// A floating iPad keyboard has its Hex key in the bar, so it keeps the bar in every field.
+    func testAFloatingPadKeepsItsBar() throws {
+        let words = keyboard(pad: .floating).0, shell = keyboard(terminal, pad: .floating).0
+        XCTAssertTrue(shell.engine.showsBar)
+        XCTAssertEqual(shell.preferredHeight, words.preferredHeight)
+        XCTAssertLessThan(try XCTUnwrap(shell.engine.layout.key(.hex)).row, 0)
     }
 
     /// Pi's prompt in Horde takes corrections with no bar, and stays as high as the shell beside it,
     /// also while Horde turns autocorrection off in it for a `/command` or an `@file`.
     func testPisPromptIsAsHighAsAShell() {
-        let (view, target, _) = keyboard(terminal)
+        devices.forEach(checkPisPromptIsAsHighAsAShell)
+    }
+
+    private func checkPisPromptIsAsHighAsAShell(on pad: KeyboardPadPlacement?) {
+        let (view, target, _) = keyboard(terminal, pad: pad)
         let shell = view.preferredHeight
         let keys = view.engine.layout.keys
         view.onPreferredHeightChange = { XCTFail("the height is asked for again") }
@@ -161,7 +191,7 @@ final class KeyboardNoBarTests: XCTestCase {
         XCTAssertEqual(try typed("fix teh ", in: target), "fix teh ")
     }
 
-    /// Where Pi's prompt keeps the bar (an iPad, Tools in the bar), it highlights only what space
+    /// Where Pi's prompt keeps the bar (a floating iPad keyboard, Tools in the bar), it highlights only what space
     /// will put in, and tapping code as typed there turns nothing down.
     func testTheBarOffersNoCorrectionOfCodeAsSpaces() throws {
         func highlighted(_ text: String, in target: NoBarTarget) throws -> String? {
@@ -306,6 +336,7 @@ final class KeyboardNoBarTests: XCTestCase {
 
     private struct Shape {
         let width: CGFloat, orientation: KeyboardOrientation, posture: KeyboardPosture, inset: CGFloat
+        var pad: KeyboardPadPlacement?
         static let all = [
             Shape(width: 402, orientation: .portrait, posture: .phone, inset: 0),
             Shape(width: 874, orientation: .landscape, posture: .phone, inset: 0),
@@ -313,6 +344,12 @@ final class KeyboardNoBarTests: XCTestCase {
             Shape(width: 528, orientation: .landscape, posture: .cover, inset: 75),
             Shape(width: 655, orientation: .portrait, posture: .unfoldedTall, inset: 7),
             Shape(width: 801, orientation: .portrait, posture: .unfoldedWide, inset: 75),
+            Shape(width: 744, orientation: .portrait, posture: .phone, inset: 0, pad: .docked(.mini)),
+            Shape(width: 1133, orientation: .landscape, posture: .phone, inset: 0, pad: .docked(.mini)),
+            Shape(width: 834, orientation: .portrait, posture: .phone, inset: 0, pad: .docked(.medium)),
+            Shape(width: 1210, orientation: .landscape, posture: .phone, inset: 0, pad: .docked(.medium)),
+            Shape(width: 1032, orientation: .portrait, posture: .phone, inset: 0, pad: .docked(.large)),
+            Shape(width: 1376, orientation: .landscape, posture: .phone, inset: 0, pad: .docked(.large)),
         ]
     }
 
@@ -326,6 +363,7 @@ final class KeyboardNoBarTests: XCTestCase {
         engine.orientation = shape.orientation
         engine.posture = shape.posture
         engine.windowInset = shape.inset
+        engine.pad = shape.pad
         engine.joinsUnfoldedKeyboard = true
         engine.configureForField()
         engine.showsBar = showsBar
@@ -334,8 +372,9 @@ final class KeyboardNoBarTests: XCTestCase {
 
     /// Undo dictation and Paste are the bar's: a field with none offers neither.
     func testUndoDictationStaysWithTheBar() {
-        for (configure, offered) in [({ _ in }, true), (terminal, false)] as [((NoBarTarget) -> Void, Bool)] {
-            let (view, target, _) = keyboard(configure)
+        let cases: [((NoBarTarget) -> Void, Bool)] = [({ _ in }, true), (terminal, false)]
+        for (pad, (configure, offered)) in devices.flatMap({ pad in cases.map { (pad, $0) } }) {
+            let (view, target, _) = keyboard(configure, pad: pad)
             let keys = view.engine.layout.keys, height = view.preferredHeight
             target.insertText("ls -la")
             view.didInsertDictation("ls -la")
@@ -348,7 +387,11 @@ final class KeyboardNoBarTests: XCTestCase {
     }
 
     func testANoticeIsACardOverRowOneUntilAKeyIsTyped() throws {
-        let (view, target, _) = keyboard(terminal, fullAccess: false)
+        try devices.forEach(checkANoticeIsACardOverRowOneUntilAKeyIsTyped)
+    }
+
+    private func checkANoticeIsACardOverRowOneUntilAKeyIsTyped(on pad: KeyboardPadPlacement?) throws {
+        let (view, target, _) = keyboard(terminal, fullAccess: false, pad: pad)
         let height = view.preferredHeight
         view.showFullAccessHint()
         layout(view)
@@ -385,7 +428,8 @@ final class KeyboardNoBarTests: XCTestCase {
         XCTAssertEqual(view.plane.coveredRows, [0])
     }
 
-    /// A docked iPad's menu opens above its bottom-row Hex key, as it did.
+    /// A docked iPad's menu opens above its bottom-row Hex key under a bar, as it did. With no bar
+    /// a long one has too little room there and stands beside the key, inside the keyboard.
     func testADockedPadsMenuStaysAboveTheKey() throws {
         let menu = HexStyleMenuView(frame: CGRect(x: 0, y: 0, width: 744, height: 310))
         menu.moreLanguages = ["da-DK", "de-DE", "es-ES", "fr-FR", "it-IT", "nb-NO", "nl-NL", "pt-BR"]
@@ -393,6 +437,19 @@ final class KeyboardNoBarTests: XCTestCase {
         menu.show(page: .moreLanguages)
         menu.layoutIfNeeded()
         XCTAssertLessThanOrEqual(try XCTUnwrap(menu.subviews.first).frame.maxY, 245.5)
+
+        for (configure, beside) in [({ _ in }, false), (terminal, true)] as [((NoBarTarget) -> Void, Bool)] {
+            let (view, _, _) = keyboard(configure, pad: .docked(.mini))
+            view.debugShowStyleMenu(page: .moreLanguages)
+            let menu = try XCTUnwrap(view.subviews.compactMap { $0 as? HexStyleMenuView }.first)
+            menu.moreLanguages = ["da-DK", "de-DE", "es-ES", "fr-FR", "it-IT", "nb-NO", "nl-NL", "pt-BR"]
+            menu.show(page: .moreLanguages)
+            menu.layoutIfNeeded()
+            let panel = try XCTUnwrap(menu.subviews.first).frame
+            let hex = try XCTUnwrap(view.engine.layout.key(.hex)).frame
+            XCTAssertTrue(view.bounds.contains(panel), "\(panel)")
+            XCTAssertTrue(beside ? panel.minX > hex.maxX : panel.maxY < hex.minY, "\(panel) \(hex)")
+        }
     }
 
     /// Where the Hex key's menu doesn't fit above it, as with no bar, it stands beside the key; its
@@ -417,8 +474,9 @@ final class KeyboardNoBarTests: XCTestCase {
     }
 
     func testDictatingTakesTheBottomRowAndKeepsTheHeight() throws {
-        for configure in [{ _ in }, terminal] as [(NoBarTarget) -> Void] {
-            let (view, _, model) = keyboard(configure)
+        let fields: [(NoBarTarget) -> Void] = [{ _ in }, terminal]
+        for (pad, configure) in devices.flatMap({ pad in fields.map { (pad, $0) } }) {
+            let (view, _, model) = keyboard(configure, pad: pad)
             let height = view.preferredHeight
             let hex = view.hexKey.center
             let t0 = 10_000.0
@@ -431,9 +489,11 @@ final class KeyboardNoBarTests: XCTestCase {
             layout(view)
             XCTAssertEqual(view.preferredHeight, height)
             XCTAssertEqual(view.plane.coveredRows.contains(3), true)
-            let hit = view.hitTest(hex, with: nil)
-            XCTAssertEqual(hit?.accessibilityLabel, "Done", "the same spot starts and finishes")
             let row = try XCTUnwrap(view.engine.layout.recordingRow)
+            if pad == nil {
+                XCTAssertEqual(view.hitTest(hex, with: nil)?.accessibilityLabel, "Done", "the same spot starts and finishes")
+            }
+            XCTAssertEqual(view.hitTest(CGPoint(x: row.done.midX, y: row.done.midY), with: nil)?.accessibilityLabel, "Done")
             XCTAssertEqual(view.hitTest(CGPoint(x: row.cancel.midX, y: row.cancel.midY), with: nil)?.accessibilityLabel, "Cancel dictation")
             let words = try XCTUnwrap(view.subviews.first { $0 is LiveDictationPreviewView })
             XCTAssertEqual(words.frame.minY, 0)
@@ -441,7 +501,117 @@ final class KeyboardNoBarTests: XCTestCase {
         }
     }
 
-    /// With Live words out of the bar it stays while an iPhone dictates, for its suggestions alone:
+    /// Docked or floated with a notice up in a field with no suggestions, the notice moves between the
+    /// card over row 1 and the floating keyboard's bar, and what else that bar had goes.
+    func testDockingAndFloatingMoveANotice() throws {
+        let (view, _, _) = keyboard(terminal, fullAccess: false, pad: .floating)
+        view.didInsertDictation("ls -la")
+        view.showFullAccessHint()
+        layout(view)
+        XCTAssertEqual(view.plane.coveredRows, [])
+        func hint() -> Bool { view.stripView.words.subviews.contains { $0 is FullAccessHintView && !$0.isHidden } }
+        func undo() -> Bool {
+            view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Undo dictation" && !$0.isHidden }
+        }
+        // As `syncPosture` does, which needs a window.
+        func move(to pad: KeyboardPadPlacement) {
+            view.engine.pad = pad
+            view.syncBar()
+            layout(view)
+            layout(view)
+        }
+        for _ in 0..<2 {
+            move(to: .docked(.mini))
+            var q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
+            XCTAssertFalse(view.engine.showsBar)
+            XCTAssertTrue(hint())
+            XCTAssertTrue(view.stripView.showsCard)
+            XCTAssertEqual(view.plane.coveredRows, [0])
+            XCTAssertTrue(view.stripView.frame.contains(q))
+
+            move(to: .floating)
+            q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
+            XCTAssertTrue(view.engine.showsBar)
+            XCTAssertTrue(hint())
+            XCTAssertFalse(view.stripView.showsCard)
+            XCTAssertEqual(view.plane.coveredRows, [], "q to p are back")
+            XCTAssertTrue(view.hitTest(CGPoint(x: q.midX, y: q.midY), with: nil) === view.plane)
+        }
+        view.hideFullAccessHint()
+        view.didInsertDictation("ls -la")
+        XCTAssertTrue(undo())
+        move(to: .docked(.mini))
+        XCTAssertFalse(undo(), "nothing of the bar's is left over the keys")
+    }
+
+    /// Floated while dictating below the bar, the dictation takes the bar: no suggestions behind its
+    /// dots. Docked again, the suggestions carry on, and they are there once it ends.
+    func testFloatingWhileDictatingPutsTheSuggestionsAway() {
+        let (view, _, model) = keyboard(pad: .docked(.mini))
+        func dictate(_ state: KeyboardDictationState) {
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: false, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: state, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+        }
+        for endsDocked in [false, true] {
+            dictate(.recording)
+            XCTAssertFalse(view.stripView.isHidden)
+            XCTAssertEqual(view.plane.coveredRows, [3])
+            view.engine.pad = .floating
+            layout(view)
+            XCTAssertTrue(view.stripView.isHidden, "the dots have the bar")
+            XCTAssertEqual(view.plane.coveredRows, [], "the bottom row is back")
+            if endsDocked {
+                view.engine.pad = .docked(.mini)
+                layout(view)
+                XCTAssertFalse(view.stripView.isHidden)
+                XCTAssertEqual(view.stripView.alpha, 1)
+                XCTAssertTrue(view.stripView.isDictating)
+                XCTAssertEqual(view.plane.coveredRows, [3])
+            }
+            dictate(.ready)
+            XCTAssertFalse(view.stripView.isHidden)
+            XCTAssertEqual(view.stripView.alpha, 1)
+            XCTAssertFalse(view.stripView.isDictating)
+            XCTAssertFalse(view.hexKey.isHidden)
+            XCTAssertEqual(view.plane.coveredRows, [])
+            view.engine.pad = .docked(.mini)
+            layout(view)
+        }
+    }
+
+    /// A dictation that starts in a floating iPad keyboard's bar and ends docked, below the bar, gives
+    /// the bar back.
+    func testDockingWhileDictatingBringsTheBarBack() {
+        let (view, _, model) = keyboard(pad: .floating)
+        func dictate(_ state: KeyboardDictationState) {
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: false, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: state, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+        }
+        dictate(.recording)
+        XCTAssertTrue(view.stripView.isHidden, "the dictation has the bar")
+        view.engine.pad = .docked(.mini)
+        layout(view)
+        dictate(.ready)
+        XCTAssertFalse(view.stripView.isHidden)
+        XCTAssertEqual(view.stripView.alpha, 1)
+        XCTAssertFalse(view.hexKey.isHidden)
+        XCTAssertEqual(view.hexKey.transform, .identity)
+        XCTAssertEqual(view.plane.coveredRows, [])
+    }
+
+    /// With Live words out of the bar it stays while you dictate, for its suggestions alone:
     /// Paste or Undo would change the text the dictation goes into.
     func testDictatingClosesTheBarsToolsAndPaste() throws {
         let settings = FullKeyboardSettings()

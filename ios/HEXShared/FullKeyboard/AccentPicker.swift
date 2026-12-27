@@ -393,12 +393,14 @@ nonisolated struct AccentMenu: Equatable, Sendable {
     }
 
     /// The cell under a finger at `point`: its row by height (above or below the callout, the
-    /// nearest row), then the nearest cell in that row.
+    /// nearest row), then the nearest cell in that row. On a docked iPad a callout pushed down over
+    /// its row 1 key takes a finger still on the key for the bottom row, the key's own.
     func index(for point: CGPoint) -> Int {
         guard !cellFrames.isEmpty else { return 0 }
         let rowTops = Array(Set(cellFrames.map(\.minY))).sorted()
         var rowY = rowTops[0]
         for top in rowTops where point.y >= top { rowY = top }
+        if shape == Self.dockedPadShape, point.y >= keyFrame.minY { rowY = rowTops[rowTops.count - 1] }
         let row = cellFrames.indices.filter { cellFrames[$0].minY == rowY }
         if point.x <= cellFrames[row[0]].minX { return row[0] }
         for idx in row where point.x <= cellFrames[idx].maxX { return idx }

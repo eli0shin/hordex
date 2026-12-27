@@ -455,8 +455,8 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
             orientation, innerWidth: innerWidth, posture: posture, windowInset: windowInset,
             phoneSize: phoneSize, pad: pad, joinsUnfoldedKeyboard: joinsUnfoldedKeyboard
         )
-        // The iPad keeps its bar in every field.
-        if !showsBar, pad == nil { rows = rows.withoutBar(orientation, posture: posture) }
+        // A floating iPad keyboard keeps its bar, which has its Hex key, in every field.
+        if !showsBar, pad != .floating { rows = rows.withoutBar(orientation, posture: posture) }
         return numberRow && pad == nil ? rows.withNumberRow() : rows
     }
 
@@ -467,7 +467,10 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     ///
     /// Apple's is 25 pt on an upright iPhone and 6 turned, and 13 pt in the Duo's platter either way
     /// up, of which iOS draws 5 pt upright and 7 pt turned above Hex's view.
-    static func topGapWithoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> CGFloat {
+    /// On a docked iPad it is 25 pt either way up (iPadOS 27.3, undo, redo and paste turned off by the
+    /// app), none of it drawn by iPadOS; its bar gives row 1 at most 19 pt.
+    static func topGapWithoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture, pad: KeyboardPadPlacement? = nil) -> CGFloat {
+        if pad != nil { return 25 }
         if orientation == .landscape { return posture == .phone ? 14 : 8 }
         return switch posture {
         case .phone: 25
@@ -477,7 +480,7 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     }
 
     private func withoutBar(_ orientation: KeyboardOrientation, posture: KeyboardPosture) -> KeyboardMetrics {
-        var m = rebuilt(stripHeight: 0, stripBottom: Self.topGapWithoutBar(orientation, posture: posture))
+        var m = rebuilt(stripTop: 0, stripHeight: 0, stripBottom: Self.topGapWithoutBar(orientation, posture: posture, pad: pad))
         m.appleBar = false
         m.showsBar = false
         return m
@@ -631,10 +634,10 @@ nonisolated struct KeyboardMetrics: Equatable, Sendable {
     private func with(side: CGFloat) -> KeyboardMetrics { rebuilt(side: side) }
 
     /// These metrics with a field or two changed and the rest kept.
-    func rebuilt(side: CGFloat? = nil, stripHeight: CGFloat? = nil, stripBottom: CGFloat? = nil) -> KeyboardMetrics {
+    func rebuilt(side: CGFloat? = nil, stripTop: CGFloat? = nil, stripHeight: CGFloat? = nil, stripBottom: CGFloat? = nil) -> KeyboardMetrics {
         var m = KeyboardMetrics(
             side: side ?? self.side, gap: gap, rowGap: rowGap, keyHeight: keyHeight,
-            stripTop: stripTop, stripHeight: stripHeight ?? self.stripHeight, stripBottom: stripBottom ?? self.stripBottom,
+            stripTop: stripTop ?? self.stripTop, stripHeight: stripHeight ?? self.stripHeight, stripBottom: stripBottom ?? self.stripBottom,
             keysTop: keysTop, keysBottom: keysBottom, cornerRadius: cornerRadius,
             bottomRowTrim: bottomRowTrim, bottomRowReturnColumn: bottomRowReturnColumn,
             bottomRowLeadColumn: bottomRowLeadColumn,
@@ -978,9 +981,12 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         return row.insetBy(dx: 0, dy: -spread)
     }
 
-    /// Where an iPhone's dictation is: ✕, the dots and ✓ in the bottom row, ✓ over the Hex key and
-    /// return, so the same spot starts and finishes. On a number pad, whose Hex key is in the
-    /// left corner, ✓ takes that corner and ✕ delete's.
+    /// Where a dictation is: ✕ at the left of the bottom row, the dots, and a wide ✓ at its right
+    /// end. On an iPhone ✓ is over the Hex key and return, so the same spot starts and finishes; on
+    /// its number pad, whose Hex key is in the left corner, ✓ takes that corner and ✕ delete's. A
+    /// docked iPad looks as an iPhone does, not with ✓ on its Hex key left of the space bar (Eli,
+    /// 2026-12-27): ✓ is over the hide-keyboard key and the one before it. nil on a floating iPad
+    /// keyboard, which dictates in its bar.
     struct RecordingRow: Equatable, Sendable {
         /// The bottom row's band, across the keyboard to its bottom.
         let band: CGRect
@@ -990,7 +996,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     }
 
     var recordingRow: RecordingRow? {
-        guard metrics.pad == nil, let hex = key(.hex), hex.row == 3 else { return nil }
+        guard let hex = key(.hex), hex.row == 3 else { return nil }
         let row = keys.filter { $0.row == 3 }
         let top = hex.frame.minY - metrics.rowGap / 2
         let band = CGRect(x: 0, y: top, width: width, height: totalHeight - top)
@@ -1000,8 +1006,15 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             let corner = row.filter { $0.frame.maxX <= zero.frame.minX }.reduce(hex.frame) { $0.union($1.frame) }
             return RecordingRow(band: band, cancel: delete.frame, dots: zero.frame, done: corner)
         }
-        guard let first = row.map(\.frame).min(by: { $0.minX < $1.minX }), let end = key(.returnKey) else { return nil }
-        let done = hex.frame.union(end.frame)
+        guard let first = row.map(\.frame).min(by: { $0.minX < $1.minX }) else { return nil }
+        let done: CGRect
+        if let hide = key(.dismiss)?.frame {
+            done = hide.union(hide.offsetBy(dx: -hide.width - metrics.gap, dy: 0))
+        } else if let end = key(.returnKey)?.frame {
+            done = hex.frame.union(end)
+        } else {
+            return nil
+        }
         let cancel = CGRect(x: first.minX, y: hex.frame.minY, width: hex.frame.width * 1.2, height: hex.frame.height)
         let dots = CGRect(x: cancel.maxX + space, y: hex.frame.minY, width: max(24, done.minX - cancel.maxX - 2 * space), height: hex.frame.height)
         return RecordingRow(band: band, cancel: cancel, dots: dots, done: done)

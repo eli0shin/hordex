@@ -67,6 +67,8 @@ final class FullKeyboardView: UIView {
     private var subscriptions: Set<AnyCancellable> = []
     private var modelRefreshPending = false
     var showsRecording = false
+    /// The iPad keyboard last laid out: docked or floated since, the bar and a dictation move.
+    private var laidOutPad: KeyboardPadPlacement?
     /// The Hex key's last tap or hold started a dictation here (not by opening Hex).
     private var dictatingFromHexKey = false
     /// A finger on the bar where no word is: holding it dictates as holding the Hex key does.
@@ -771,6 +773,11 @@ final class FullKeyboardView: UIView {
         }
         engine.typingLog?.commitGeometry()
         syncSpatialAutocorrect()
+        // After the batch, whose layout this reads.
+        if engine.pad != laidOutPad {
+            laidOutPad = engine.pad
+            padPlacementChanged()
+        }
         let layout = engine.layout
 
         let content = CGRect(x: 0, y: lift, width: bounds.width, height: bounds.height - lift)
@@ -835,7 +842,7 @@ final class FullKeyboardView: UIView {
         }
         if let menu = styleMenu, let hex = layout.key(.hex) {
             menu.frame = bounds
-            menu.mayStandBeside = layout.metrics.pad == nil
+            menu.mayStandBeside = layout.metrics.pad == nil || !layout.metrics.showsBar
             menu.anchor = styleMenuTool.flatMap(toolFrame) ?? hex.frame
         }
         livePreview.layout()
@@ -957,7 +964,7 @@ final class FullKeyboardView: UIView {
         if model.hasFullAccess, model.offeredDictation != nil {
             if clipboardOffer?.leadsToAppleKeyboard != true { clipboardOffer = .dictation }
         }
-        // Nothing to paste into a dictation: an iPad's panel covers the bar, an iPhone's doesn't.
+        // Nothing to paste into a dictation: a floating iPad's panel covers the bar, the others don't.
         if stripView.isDictating { clipboardOffer = nil }
         stripOffer = clipboardOffer
         let quiet = lastDictation != nil || status != nil || clipboardOffer != nil
@@ -1030,7 +1037,7 @@ final class FullKeyboardView: UIView {
     }
 
     /// A dictation the keyboard closing cut short: where it stopped, why, and Paste. Not while
-    /// an iPhone dictates, as with the bar's own Paste.
+    /// you dictate below the bar, as with the bar's own Paste.
     private var stoppedNotice: KeyboardStripNotice? {
         guard !stripView.isDictating, let note = model.stoppedNote else { return nil }
         return KeyboardStripNotice(title: note.title, detail: note.detail, button: String(localized: "Paste"))

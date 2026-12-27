@@ -2,7 +2,7 @@ import UIKit
 
 /// Recording in and out: the Hex key hands its spot to the recording panel, and the words and
 /// the dots trade places behind one soft edge where the key is in the strip (a floating iPad
-/// keyboard). On an iPhone the panel takes the bottom row (`KeyboardLayout.recordingRow`).
+/// keyboard). Elsewhere the panel takes the bottom row (`KeyboardLayout.recordingRow`).
 @MainActor
 extension FullKeyboardView {
     /// Recording in and out with no shape between: the Hex key hands its spot to ✓ (the key
@@ -47,7 +47,7 @@ extension FullKeyboardView {
                 self.placeReveal(open: true, panel: panel)
             }, completion: { [weak self] _ in
                 // Masked away, the words would still take touches.
-                guard let self, self.showsRecording else { return }
+                guard let self, self.showsRecording, self.engine.layout.recordingRow == nil else { return }
                 self.stripView.isHidden = true
                 self.closeTools(animated: false)
             })
@@ -98,6 +98,25 @@ extension FullKeyboardView {
         }
     }
 
+    /// An iPad keyboard docked or floated. A dictation moves between the bottom row and the bar at
+    /// once, as `setRecording` would have left it there, and the bar has what the field now gets.
+    func padPlacementChanged() {
+        if showsRecording, let panel = recordingPanel {
+            let inKeys = engine.layout.recordingRow != nil
+            endReveal(panel)
+            panel.setControls(shown: true)
+            panel.alpha = 1
+            hexKey.transform = .identity
+            closeTools(animated: false)
+            stripView.holdsStill = !inKeys
+            stripView.isDictating = inKeys
+            stripView.isHidden = !inKeys
+            // The words over the keys take the bar's place too.
+            stripView.alpha = inKeys && !livePreview.isShown ? 1 : 0
+        }
+        refreshStrip()
+    }
+
     /// The Hex key a little smaller about its keycap's centre, as it leaves and returns.
     private var hexKeyTucked: CGAffineTransform {
         let s = StripMotion.controlScale
@@ -144,8 +163,8 @@ extension FullKeyboardView {
         panel.dotsMask?.place(bandStart: band - well.minX)
     }
 
-    /// Where the recording panel sits: an iPhone's bottom row; on an iPad the suggestion strip, full width and its height, so
-    /// neither the keyboard nor the keys move.
+    /// Where the recording panel sits: the bottom row, or on a floating iPad keyboard the suggestion
+    /// strip, full width and its height, so neither the keyboard nor the keys move.
     var recordingPanelFrame: CGRect {
         if let row = engine.layout.recordingRow { return row.band.offsetBy(dx: 0, dy: appliedLift) }
         let m = engine.layout.metrics

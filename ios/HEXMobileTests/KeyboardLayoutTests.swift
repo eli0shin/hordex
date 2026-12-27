@@ -600,8 +600,35 @@ final class KeyboardLayoutTests: XCTestCase {
                 none.totalHeight, KeyboardLayout.height(for: orientation, posture: posture, showsBar: false), accuracy: 0.001
             )
         }
-        let pad = KeyboardLayout(width: 744, pad: .docked(.mini))
-        XCTAssertEqual(KeyboardLayout(width: 744, pad: .docked(.mini), showsBar: false), pad, "the iPad keeps its bar")
+        XCTAssertEqual(
+            KeyboardLayout(width: 320, pad: .floating, showsBar: false), KeyboardLayout(width: 320, pad: .floating),
+            "a floating iPad keyboard keeps its bar"
+        )
+    }
+
+    /// Without a bar a docked iPad's keys all stay where they were above the keyboard's bottom, on
+    /// every page and in every field, and nothing is kept clear above them for iPadOS's shortcut bar.
+    func testADockedPadWithoutABarOnlyLosesTheRoomAboveItsKeys() {
+        defer { KeyboardLanguage.systemMajorVersion = 27 }
+        for system in [26, 27] {
+            KeyboardLanguage.systemMajorVersion = system
+            for bar in padLayouts() where bar.metrics.pad?.isDocked == true {
+                let none = KeyboardLayout(
+                    width: bar.width, orientation: bar.orientation, layer: bar.layer, field: bar.field, showsGlobe: bar.showsGlobe,
+                    showsEmoji: bar.showsEmoji, language: bar.language, pad: bar.metrics.pad, showsBar: false
+                )
+                XCTAssertEqual(none.key(.delete)!.frame.minY, 25, accuracy: 0.001, "\(describe(none)): as Apple's")
+                XCTAssertEqual(none.metrics.stripTop + none.metrics.stripHeight, 0, describe(none))
+                XCTAssertEqual(none.touchAreaFrame.minY, 0, describe(none))
+                XCTAssertEqual(none.totalHeight, KeyboardLayout.height(for: bar.orientation, pad: bar.metrics.pad, showsBar: false), accuracy: 0.001)
+                let shorter = bar.totalHeight - none.totalHeight
+                XCTAssertGreaterThan(shorter, 25, describe(none))
+                XCTAssertEqual(bar.keys.map(\.kind), none.keys.map(\.kind), describe(none))
+                for (a, b) in zip(bar.keys, none.keys) {
+                    assertSameRect(a.frame.offsetBy(dx: 0, dy: -shorter), b.frame, "\(describe(none)) \(a.label)")
+                }
+            }
+        }
     }
 
     /// Dictating takes the bottom row: ✓ over the Hex key and return, ✕ at the other end.
@@ -621,8 +648,36 @@ final class KeyboardLayoutTests: XCTestCase {
             XCTAssertTrue(row.done.contains(pad.key(.hex)!.frame), "the same spot starts and finishes")
             XCTAssertEqual(row.cancel, pad.key(.delete)!.frame)
         }
-        XCTAssertNil(KeyboardLayout(width: 744, pad: .docked(.mini)).recordingRow, "the iPad records in its bar")
-        XCTAssertNil(KeyboardLayout(width: 320, pad: .floating).recordingRow)
+        XCTAssertNil(KeyboardLayout(width: 320, pad: .floating).recordingRow, "it records in its bar")
+    }
+
+    /// A docked iPad dictates as an iPhone does: ✕ at the left end of the bottom row and a wide ✓ at
+    /// the right end, in one place on every page and in every field, not on its Hex key.
+    func testADockedPadsRecordingRowIsAnIPhones() throws {
+        var places: [String: Set<String>] = [:]
+        for layout in padLayouts() where layout.metrics.pad?.isDocked == true {
+            let label = describe(layout)
+            let row = try XCTUnwrap(layout.recordingRow, label)
+            let hex = layout.key(.hex)!.frame
+            XCTAssertEqual(row.cancel.minX, layout.metrics.side, accuracy: 0.001, label)
+            XCTAssertEqual(row.done.maxX, layout.width - layout.metrics.side, accuracy: 0.001, label)
+            XCTAssertGreaterThan(row.done.width, 2 * row.cancel.width, label)
+            XCTAssertGreaterThan(row.done.minX, hex.maxX, label)
+            XCTAssertLessThan(row.cancel.maxX, row.dots.minX, label)
+            XCTAssertLessThan(row.dots.maxX, row.done.minX, label)
+            for part in [row.cancel, row.dots, row.done] {
+                XCTAssertEqual(part.minY, hex.minY, accuracy: 0.001, label)
+                XCTAssertEqual(part.height, hex.height, accuracy: 0.001, label)
+            }
+            XCTAssertEqual(row.band.maxY, layout.totalHeight, accuracy: 0.001, label)
+            // The dots fill their room to its soft ends, as an iPhone's do.
+            let dots = DotScopeTuning.bar(fade: 24, spacing: 2.7)
+                .fitted(pixelWidth: Int(row.dots.width * 2), pixelHeight: Int(row.dots.height * 2), scale: 2)
+            XCTAssertGreaterThan(Float(dots.columns) * dots.spacing, Float(row.dots.width) - 10, label)
+            places["\(layout.metrics.pad!) \(layout.orientation)", default: []].insert("\(row.cancel) \(row.dots) \(row.done)")
+        }
+        XCTAssertEqual(places.count, 6)
+        XCTAssertTrue(places.values.allSatisfy { $0.count == 1 }, "\(places)")
     }
 
     func testHitTargetsTileTheKeyAreaWithNoDeadZonesOrOverlaps() {
@@ -3295,6 +3350,26 @@ final class KeyboardLayoutTests: XCTestCase {
                 XCTAssertEqual(menu.cellFrames.first?.height, 53, label)
                 XCTAssertEqual(arrangement.rows.count, options.count > 5 ? 2 : 1, label)
                 XCTAssertEqual(menu.cellFrames[menu.selectedIndex].midX, key.frame.midX, accuracy: cell, label)
+            }
+        }
+        // Held and slid sideways along the key, with a bar or none, e stays in its own row; the other
+        // row is above the key.
+        for (width, orientation, pad, cell) in cells {
+            for bar in [true, false] {
+                let layout = KeyboardLayout(width: width, orientation: orientation, pad: pad, showsBar: bar)
+                let key = layout.key(.character("e"))!.frame
+                let options = AccentCatalog.options(for: "e", uppercase: false)!
+                let menu = AccentMenu.build(
+                    for: key, arrangement: AccentMenu.padArrangement(options, opensLeft: false), in: width, cellWidth: cell,
+                    shape: AccentMenu.dockedPadShape
+                )
+                let label = "\(pad) \(orientation) bar: \(bar)"
+                let own = menu.cellFrames[menu.selectedIndex]
+                for y in [key.minY + 1, key.midY, key.maxY] {
+                    XCTAssertEqual(menu.index(for: CGPoint(x: own.midX, y: y)), menu.selectedIndex, label)
+                    XCTAssertEqual(menu.index(for: CGPoint(x: own.midX + cell, y: y)), menu.selectedIndex + 1, label)
+                }
+                XCTAssertLessThan(menu.index(for: CGPoint(x: own.midX, y: key.minY - 6)), menu.selectedIndex, label)
             }
         }
         XCTAssertNil(KeyboardLayout(width: 320, pad: .floating).metrics.accentCellWidth)

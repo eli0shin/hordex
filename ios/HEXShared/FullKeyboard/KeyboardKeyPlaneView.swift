@@ -76,7 +76,7 @@ final class KeyboardKeyPlaneView: UIView {
         }
     }
 
-    /// Rows something else has the place of: the bottom one while an iPhone dictates, row 1
+    /// Rows something else has the place of: the bottom one while you dictate there, row 1
     /// under a notice where there's no bar. Their keys aren't drawn and take no touches.
     private(set) var coveredRows: Set<Int> = []
 
