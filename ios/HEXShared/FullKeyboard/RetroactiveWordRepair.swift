@@ -93,6 +93,11 @@ enum RetroactiveWordRepair {
             suppressed.removeAll { $0 == pair }
         }
 
+        /// Every repair of `words`, whatever they were repaired to.
+        mutating func unsuppress(_ words: Set<String>) {
+            suppressed.removeAll { words.contains($0.wrong) }
+        }
+
         func isSuppressed(wrong: String, right: String? = nil) -> Bool {
             let w = wrong.lowercased()
             guard let right else {

@@ -244,12 +244,15 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   keys for this. With Learn each language separately each language has its own list and
   its own counts. Delete what Hex learned erases the words and the counts, in a running
   keyboard too. Typing insights lists the learned words alphabetically (with Learn each
-  language separately on, every language's), Learn how I type on or off, each with an x that forgets it
+  language separately on, every language's), Learn how I type on or off and with none too, and
+  among them the words only the journal has a turned-down autocorrection for (a fix taken back
+  after the next word, "form the" to "from the"), each with an x that forgets it
   (`TypingJournal.removeLearnedWord`): the word leaves every list with its counts, and the
   autocorrections turned down for it leave the journal, which alone would keep it
-  uncorrected. The removal is stamped (`typingJournal.wordsRemovedAt`), so a running
+  uncorrected. The removal is stamped and the last 100 words removed are
+  kept with it (`typingJournal.wordsRemovedAt` and `.removedWords`), so a running
   keyboard reloads its list before using or writing it, and corrects the word again even if
-  it was kept in the same session.
+  it was kept in the same session, whether its list or only its journal had it.
 - **Dictation:** from the full keyboard and the dictation bar alike, the
   keyboard remembers each dictation by the text around it
   (`DictationEditTracker`), finds it again after edits through Hex's keys and

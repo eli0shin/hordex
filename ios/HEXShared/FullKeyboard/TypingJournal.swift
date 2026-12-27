@@ -18,6 +18,7 @@ struct TypingJournalSettings {
         static let erasedAt = "typingJournal.erasedAt"
         static let editedAt = "typingJournal.editedAt"
         static let wordsRemovedAt = "typingJournal.wordsRemovedAt"
+        static let removedWords = "typingJournal.removedWords"
     }
 
     private let defaults: UserDefaults?
@@ -47,10 +48,15 @@ struct TypingJournalSettings {
         nonmutating set { defaults?.set(newValue.sorted(), forKey: Key.disabledDictationFixes) }
     }
 
-    /// The words Typing insights lists: those of the list in use, or of every language's.
+    /// The words Typing insights lists, alphabetically and each once: every word left as typed
+    /// because of you. Those of the list in use, or of every language's, and those only `journal`
+    /// has: a fix you took back after typing the next word ("form the" to "from the") leaves
+    /// "form" alone from then on without putting it in a list.
     @MainActor
-    var learnedWords: [String] {
+    func learnedWords(with journal: TypingJournalSnapshot) -> [String] {
         LearnedWordsStore.allWords(in: defaults, everyLanguage: learnsPerLanguage)
+            .union(journal.rejectedWords(everyLanguage: learnsPerLanguage))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     @MainActor
@@ -63,6 +69,7 @@ struct TypingJournalSettings {
     func eraseLearnedWords() {
         guard let defaults else { return }
         defaults.removeObject(forKey: LearnedWordsStore.defaultsKey)
+        defaults.removeObject(forKey: Key.removedWords)
         for key in defaults.dictionaryRepresentation().keys where LearnedWordsStore.isScopedKey(key) {
             defaults.removeObject(forKey: key)
         }
@@ -86,6 +93,13 @@ struct TypingJournalSettings {
     var wordsRemovedAt: TimeInterval {
         get { defaults?.double(forKey: Key.wordsRemovedAt) ?? 0 }
         nonmutating set { defaults?.set(newValue, forKey: Key.wordsRemovedAt) }
+    }
+
+    /// The words last removed there, each with its `wordsRemovedAt`: what a running keyboard
+    /// remembers of them on its own goes too, whether or not a list or its journal had them.
+    var removedWords: [String: TimeInterval] {
+        get { defaults?.dictionary(forKey: Key.removedWords) as? [String: TimeInterval] ?? [:] }
+        nonmutating set { defaults?.set(newValue, forKey: Key.removedWords) }
     }
 }
 

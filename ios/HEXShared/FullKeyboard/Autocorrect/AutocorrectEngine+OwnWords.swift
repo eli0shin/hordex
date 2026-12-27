@@ -117,13 +117,14 @@ extension AutocorrectEngine {
     }
 
     /// Drops what this keyboard still holds of the words removed in Typing insights since it
-    /// last looked, so they are corrected again at once.
-    func syncRemovedWords() {
+    /// last looked, so they are corrected again at once. Returns them.
+    func syncRemovedWords() -> Set<String> {
         let removed = learnedWords.takeRemoved().union(partner?.learnedWords.takeRemoved() ?? [])
-        guard !removed.isEmpty else { return }
+        guard !removed.isEmpty else { return [] }
         suppressedInSession.subtract(removed)
         partner?.suppressedInSession.subtract(removed)
         learnedWordsChanged()
+        return removed
     }
 
     /// `token` was typed as it is and left to stand: the word after it was finished with it
