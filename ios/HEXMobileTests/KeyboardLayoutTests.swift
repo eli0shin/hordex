@@ -670,6 +670,10 @@ final class KeyboardLayoutTests: XCTestCase {
                 XCTAssertEqual(part.height, hex.height, accuracy: 0.001, label)
             }
             XCTAssertEqual(row.band.maxY, layout.totalHeight, accuracy: 0.001, label)
+            // The dots fill their room to its soft ends, as an iPhone's do.
+            let dots = DotScopeTuning.bar(fade: 24, spacing: 2.7)
+                .fitted(pixelWidth: Int(row.dots.width * 2), pixelHeight: Int(row.dots.height * 2), scale: 2)
+            XCTAssertGreaterThan(Float(dots.columns) * dots.spacing, Float(row.dots.width) - 10, label)
             places["\(layout.metrics.pad!) \(layout.orientation)", default: []].insert("\(row.cancel) \(row.dots) \(row.done)")
         }
         XCTAssertEqual(places.count, 6)
