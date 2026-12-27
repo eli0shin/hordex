@@ -53,11 +53,14 @@ enum RetroactiveWordRepair {
         var selectionEpoch: UInt64 = 0
         var liveUndo: UndoUnit?
         var reapplyUnit: UndoUnit?
+        /// Nothing was typed, deleted or moved since the latest autocorrection, of any kind.
+        var correctionIsFresh = false
         private(set) var suppressed: [SuppressedPair] = []
 
         mutating func clearTransient() {
             liveUndo = nil
             reapplyUnit = nil
+            correctionIsFresh = false
         }
 
         mutating func resetForField() {
@@ -316,7 +319,7 @@ extension FullKeyboardEngine {
     }
 
     func rememberFinishedWord(typed: String?, taps: [CGPoint]?, space: CGPoint?) {
-        guard let typed, let before = typingContext, before.last == " ",
+        guard let typed, let before = typingContext, before.last == " ", !endsInCode(String(before.dropLast())),
               let word = AutocorrectEngine.currentToken(in: String(before.dropLast())) else {
             finishedWord = nil
             return

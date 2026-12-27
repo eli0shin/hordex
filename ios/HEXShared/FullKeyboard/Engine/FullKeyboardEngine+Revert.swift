@@ -40,20 +40,21 @@ extension FullKeyboardEngine {
     /// The strip's revert: what you typed back in place of the latest autocorrection, without
     /// the space or mark delete took, as Apple's bubble puts it back; space then keeps it.
     /// For a live retroactive `t-1` repair, restores `w_{t-1}` while keeping `w_t` intact.
-    func revertCorrection() {
-        if undoRetroactiveRepairIfNeeded(fromStrip: true) {
+    /// `taking`: how many characters after the corrected words go too (delete in Pi's prompt).
+    func revertCorrection(taking ending: Int = 0, source: String = "strip") {
+        if source == "strip", undoRetroactiveRepairIfNeeded(fromStrip: true) {
             return
         }
-        let before = typingContext
+        let before = typingContext.map { String($0.dropLast(ending)) }
         guard let correction = autocorrect.revertibleCorrection(before: before) else {
             return refreshSuggestions()
         }
         retroactiveRepair.clearTransient()
         autocorrect.forgetCorrection()
         typingLog?.edit("autocorrect_undo", [
-            TypingLogField("deleted", .string(correction.corrected)),
+            TypingLogField("deleted", .string(correction.corrected + (typingContext ?? "").suffix(ending))),
             TypingLogField("inserted", .string(correction.original)),
-            TypingLogField("src", .string("strip")),
+            TypingLogField("src", .string(source)),
         ])
         let prefix = before.map { String($0.dropLast(correction.corrected.count)) }
         let rendered = smartened(correction.original, after: .some(prefix?.last))
@@ -62,7 +63,7 @@ extension FullKeyboardEngine {
         finishedWord = nil
         adaptiveLearning?.undone(original: correction.original)
         withOwnEdit {
-            for _ in 0..<correction.corrected.count {
+            for _ in 0..<(correction.corrected.count + ending) {
                 target.deleteBackward()
             }
             target.insertText(rendered)

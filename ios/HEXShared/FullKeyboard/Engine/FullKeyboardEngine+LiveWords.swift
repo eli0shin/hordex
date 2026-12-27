@@ -12,8 +12,8 @@ import UIKit
 /// inside a word this changed leaves the rest of that word as the keys type it.
 ///
 /// It reads only taps on letter keys in a text field that takes autocorrect, in a language with
-/// a typing model, beside no second one (bilingual autocorrect), and never in Caps Lock or in
-/// front of other letters.
+/// a typing model, beside no second one (bilingual autocorrect), and never in Caps Lock, in
+/// front of other letters, or in Pi's prompt, which has no strip to offer what the keys typed.
 @MainActor
 extension FullKeyboardEngine {
     struct LiveWord {
@@ -182,7 +182,7 @@ extension FullKeyboardEngine {
 
     private var allowsLiveWords: Bool {
         guard field.takesWords, layerState.layer == .letters, shift.state != .locked, autocorrect.isEnabled,
-              target.autocorrectionType != .no, target.isSecureTextEntry != true, swipedWord == nil,
+              target.autocorrectionType != .no, !target.isPiPrompt, target.isSecureTextEntry != true, swipedWord == nil,
               (target.selectedText ?? "").isEmpty, autocorrect.workingPartner == nil else { return false }
         return target.documentContextAfterInput?.first.map { !$0.isLetter && !$0.isNumber } ?? true
     }

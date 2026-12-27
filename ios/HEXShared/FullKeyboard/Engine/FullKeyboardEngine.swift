@@ -465,10 +465,11 @@ final class FullKeyboardEngine {
         if !neuralReady && suggestionWorker.execution != .immediate {
             let tail = stripState.carriedTail(
                 before: before, token: token, current: suggestions,
-                layoutRevision: layoutRevision, language: autocorrect.language, display: displayed
+                layoutRevision: layoutRevision, language: autocorrect.language,
+                display: { [self] in offeringCode(displayed($0), before: before) }
             )
             let literal = KeyboardSuggestion(displayText: "“\(token)”", replacement: token, kind: .keepLiteral)
-            publishSuggestions(displayed(offeringRevert([literal] + tail)))
+            publishSuggestions(offeringCode(displayed(offeringRevert([literal] + tail)), before: before))
         }
         let needsMass = prefix != nil && continuationCache?.prefix != prefix
         suggestionWorker.submit({
@@ -493,10 +494,10 @@ final class FullKeyboardEngine {
 
     private func finishSuggestions(before: String?, field: KeyboardFieldKind, type: UITextAutocorrectionType?, capitalizes: Bool) {
         stripState.recordFresh(before: before, layoutRevision: layoutRevision, language: autocorrect.language)
-        publishSuggestions(displayed(offeringRevert(autocorrect.suggestions(
+        publishSuggestions(offeringCode(displayed(offeringRevert(autocorrect.suggestions(
             beforeInput: before, field: field, autocorrectionType: type,
             predictionModel: letterOdds, capitalizesNext: capitalizes
-        ))))
+        ))), before: before))
     }
 
     private func publishSuggestions(_ next: [KeyboardSuggestion]) {
@@ -580,7 +581,8 @@ final class FullKeyboardEngine {
                     target.deleteBackward()
                 }
             }
-            if suggestion.kind == .keepLiteral {
+            // Code in Pi's prompt is never corrected, so there was nothing to turn down.
+            if suggestion.kind == .keepLiteral, !endsInCode(before) {
                 autocorrect.suppressAndKeep(token)
             }
         }
@@ -1012,10 +1014,11 @@ final class FullKeyboardEngine {
 
     /// Delete right after an autocorrection takes only the space or mark after it, as Apple's
     /// keyboard does (black box, iOS 27.2), and the strip then offers what you typed
-    /// (`offeringRevert`); Adaptive touch keeps the word's taps for that revert.
+    /// (`offeringRevert`); Adaptive touch keeps the word's taps for that revert. In Pi's prompt,
+    /// which has no strip, it puts back what you typed itself (`takesBackCorrection`).
     func deleteBackward(takesSwipeBack: Bool = true, source: String = "key") {
         if deleteHangulBackward() { return }
-        if source == "key", undoRetroactiveRepairIfNeeded() { return }
+        if source == "key", undoRetroactiveRepairIfNeeded() || takesBackCorrection() { return }
         // The held space is a boundary question that deletes nothing: ask it before forgetting
         // what Hex typed, and keep the record when it answers, as the text has not changed.
         if takesSwipeBack, dropsHeldSpace() { return }
@@ -1163,7 +1166,7 @@ final class FullKeyboardEngine {
         let decodeStarted = DispatchTime.now().uptimeNanoseconds
         defer { spaceDecodeUs = Int((DispatchTime.now().uptimeNanoseconds - decodeStarted) / 1_000) }
         let before = typingContext ?? ""
-        guard let token = AutocorrectEngine.currentToken(in: before) else { return false }
+        guard let token = AutocorrectEngine.currentToken(in: before), !endsInCode(before) else { return false }
         if field.takesWords, target.autocorrectionType != .no,
            let undone = autocorrect.consumeDismantledRetype(beforeInput: before) {
             typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))])
@@ -1263,6 +1266,7 @@ final class FullKeyboardEngine {
         let before = typingContext ?? ""
         let anchor = before.range(of: corrected, options: .backwards).map { String(before[..<$0.upperBound]) } ?? before
         autocorrect.recordAppliedCorrection(original: original, corrected: corrected, anchor: anchor, changes: changes)
+        retroactiveRepair.correctionIsFresh = true
     }
 
     /// The taps of the word being typed when every letter came from a key, else nil.

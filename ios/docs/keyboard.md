@@ -72,6 +72,15 @@ Duo turned, open or closed. The bar stays where it
 has the way to Apple's keyboard (Code from Messages, Passwords), with Settings › Labs › Tools in the
 bar on, and on an iPad.
 
+Pi's prompt in Horde has no bar either, though words are corrected in it, so moving between it
+and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`; on an iPad both keep the
+bar). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
+`/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
+joined to a mark prose doesn't join to one ("$path", "foo(bar"), camelCase, and names autocorrect reads as
+slips ("npm", "tmux"; `codeWords`). Where the prompt has the bar, a correction of code is offered
+there but not highlighted, and tapping the code as typed teaches nothing. Everywhere else those are
+corrected as before.
+
 Without a bar there is no Undo dictation and no Paste (nor Paste dictation or Clipboard history).
 Notices (why dictation can't start, the Full Access hint, a stopped dictation with its Paste) are a
 card over row 1's keys until used, dismissed, timed out, or a key is typed, so the height stays the
@@ -669,7 +678,8 @@ of at space (`FullKeyboardEngine+LiveWords`, `LiveWordDecoder`).
   leaves the rest of that word as the keys type it.
 - **Where it stays out:** without Spatial autocorrect or a typing model for the language, with
   a second language beside the first (bilingual autocorrect), in Caps Lock, in front of other
-  letters, where the field turns autocorrection off, in secure fields, and with VoiceOver on.
+  letters, where the field turns autocorrection off, in Pi's prompt, in secure fields, and with
+  VoiceOver on.
 - **A changed letter is one edit:** what differs is deleted and the new letters go in. A host
   that reports the field late may show any step of it, which `HostShadowText.earlier` knows.
 - **Typing logs:** `docs/typing-logs.md`'s `insert`, and `liveWords` in `session_start.settings`.
@@ -1757,6 +1767,11 @@ it in a bubble under the word, which a keyboard can't draw); tapping it puts tha
 without the space, and turns the fix down for the session. Space keeps the fix. The offer
 comes back whenever the cursor is at the end of the latest autocorrection again, revisions
 ("well see" to "we'll see") and joins included. Text replacements offer none, as on Apple's.
+
+In Pi's prompt, which has no strip on an iPhone, delete right after a correction does both at once:
+the space or mark goes and what you typed is back ("the " to "teh"), and space keeps it. Once
+anything else was typed, deleted or moved, delete takes a character as anywhere
+(`takesBackCorrection`).
 
 ## Key clicks
 

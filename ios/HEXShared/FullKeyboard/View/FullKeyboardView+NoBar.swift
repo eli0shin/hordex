@@ -1,9 +1,10 @@
 import UIKit
 
 /// An iPhone field that gets no suggestions (a terminal, a number pad, a web address) has no bar
-/// above the keys, as on Apple's keyboard, and the keyboard is shorter by it. It offers no Undo
-/// dictation or Paste (Eli, 2026-12-25). A notice (why dictation can't start, the Full Access hint)
-/// is a card over row 1's keys until it is used, its time is up, or a key is typed, so the
+/// above the keys, as on Apple's keyboard, and the keyboard is shorter by it. Neither has Pi's
+/// prompt in Horde, though words are corrected in it (`FullKeyboardEngine+PiPrompt`). It offers no
+/// Undo dictation or Paste (Eli, 2026-12-25). A notice (why dictation can't start, the Full Access
+/// hint) is a card over row 1's keys until it is used, its time is up, or a key is typed, so the
 /// keyboard never changes height.
 @MainActor
 extension FullKeyboardView {
@@ -24,6 +25,7 @@ extension FullKeyboardView {
     var wantsBar: Bool {
         if engine.pad != nil || Self.isPad || routedTarget.isSearching || stripView.tools != nil { return true }
         let target = engine.target
+        if target.isPiPrompt { return false }
         if KeyboardClipboardTracker.expectsLogin(textContentType: target.textContentType)
             || KeyboardClipboardTracker.expectsCode(
                 textContentType: target.textContentType, keyboardType: target.keyboardType,

@@ -213,7 +213,7 @@ nonisolated struct TypingReplayScorecard: Sendable, Encodable {
         case "autocorrect_undo":
             let source = Self.revertSource(Self.string(row["src"]) ?? Self.string(row["revertedVia"]))
             autocorrect.undone[source, default: 0] += 1
-            if source == "backspace" { autocorrect.retroactiveUndone += 1 }
+            if Self.string(row["src"]) == "backspace_retroactive" { autocorrect.retroactiveUndone += 1 }
         case "insert":
             if Self.string(row["src"]) == "swipe",
                let microseconds = Self.number(row["decode_us"]), microseconds.isFinite, microseconds >= 0 {
@@ -373,7 +373,7 @@ nonisolated struct TypingReplayScorecard: Sendable, Encodable {
     private static func revertSource(_ value: String?) -> String {
         switch value {
         case "strip": "strip"
-        case "backspace_retroactive": "backspace"
+        case "backspace", "backspace_retroactive": "backspace"
         case "retype": "retype"
         default: "other"
         }

@@ -401,6 +401,7 @@ final class TypingReplayScorecardTests: XCTestCase {
             TypingLogField("revertedVia", .string("retype")),
         ]))
         lines.append(edit("autocorrect_undo", seq: 304, [TypingLogField("src", .string("something"))]))
+        lines.append(edit("autocorrect_undo", seq: 305, [TypingLogField("src", .string("backspace"))]))
 
         let ranks: [Any] = [1, 1, 1, 2, 2, 3, 4, "miss", "miss", 7]
         for (index, rank) in ranks.enumerated() {
@@ -427,7 +428,7 @@ final class TypingReplayScorecardTests: XCTestCase {
         XCTAssertEqual(autocorrect["textReplacement"] as? Int, 1)
         XCTAssertEqual(autocorrect["editDist"] as? [String: Int], ["0": 2, "1": 2, "2": 2, "3": 2, "4plus": 2])
         XCTAssertEqual(autocorrect["keyDist"] as? [String: Int], ["0": 2, "1": 2, "2": 2, "3": 2, "4plus": 2])
-        XCTAssertEqual(autocorrect["undone"] as? [String: Int], ["strip": 2, "backspace": 1, "retype": 1, "other": 1])
+        XCTAssertEqual(autocorrect["undone"] as? [String: Int], ["strip": 2, "backspace": 2, "retype": 1, "other": 1])
         XCTAssertEqual(try section(autocorrect, "retroactiveT1")["accepted"] as? Int, 2)
         XCTAssertEqual(try section(autocorrect, "retroactiveT1")["undone"] as? Int, 1)
 

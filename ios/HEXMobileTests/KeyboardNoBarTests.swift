@@ -49,6 +49,173 @@ final class KeyboardNoBarTests: XCTestCase {
         XCTAssertTrue(keyboard { $0.textContentType = .username; $0.autocorrectionType = .no }.0.engine.showsBar, "the way to Apple's Passwords")
     }
 
+    /// Pi's prompt in Horde takes corrections with no bar, and stays as high as the shell beside it,
+    /// also while Horde turns autocorrection off in it for a `/command` or an `@file`.
+    func testPisPromptIsAsHighAsAShell() {
+        let (view, target, _) = keyboard(terminal)
+        let shell = view.preferredHeight
+        let keys = view.engine.layout.keys
+        view.onPreferredHeightChange = { XCTFail("the height is asked for again") }
+        for (type, autocorrection) in [(prompt, .yes), (prompt, .default), (prompt, .no), (nil, .no)] as [(UITextContentType?, UITextAutocorrectionType)] {
+            target.textContentType = type
+            target.autocorrectionType = autocorrection
+            view.textDidChange()
+            layout(view)
+            XCTAssertFalse(view.engine.showsBar)
+            XCTAssertEqual(view.preferredHeight, shell)
+            XCTAssertEqual(view.engine.layout.keys, keys)
+        }
+        view.onPreferredHeightChange = nil
+        target.autocorrectionType = .default
+        view.textDidChange()
+        XCTAssertTrue(view.engine.showsBar, "every other field with suggestions keeps it")
+    }
+
+    private let prompt = UITextContentType(rawValue: "com.eli0shin.horde.prompt")
+
+    /// Types `text` on the keys of a field ("<" is delete), with words learned kept to the test;
+    /// `then` sees the engine after it.
+    @discardableResult
+    private func typed(
+        _ text: String, in target: NoBarTarget, execution: SuggestionWorker.Execution = .immediate,
+        journal: TypingJournal? = nil, then: (FullKeyboardEngine) throws -> Void = { _ in }
+    ) throws -> String {
+        let suite = "KeyboardNoBarTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let engine = FullKeyboardEngine(
+            suggestionExecution: execution, target: target,
+            autocorrect: AutocorrectEngine(checker: SystemTextChecker(), learnedWords: LearnedWordsStore(defaults: defaults))
+        )
+        engine.journal = journal
+        engine.autocorrect.contextModel = .bundled("en")
+        if execution == .background { engine.letterOdds = .bundled("en") }
+        var now = 100.0
+        engine.clock = { now }
+        engine.width = 402
+        engine.configureForField()
+        func tap(_ kind: KeyKind) throws {
+            let frame = try XCTUnwrap(engine.layout.key(kind), "\(kind)").frame
+            engine.touchBegan(id: 1, at: CGPoint(x: frame.midX, y: frame.midY))
+            engine.touchEnded(id: 1, at: CGPoint(x: frame.midX, y: frame.midY))
+            now += 0.45
+        }
+        for character in text {
+            switch character {
+            case "<": try tap(.delete)
+            case " ": try tap(.space)
+            default:
+                if character.isUppercase { try tap(.shift) }
+                let key = KeyKind.character(character.lowercased())
+                for page in [KeyboardLayer.letters, .numbers, .symbols] where engine.layout.key(key) == nil {
+                    if engine.layout.key(.layerSwitch(page)) != nil { try tap(.layerSwitch(page)) }
+                }
+                try tap(key)
+            }
+        }
+        try then(engine)
+        return target.text
+    }
+
+    private func promptField(_ text: String = "") -> NoBarTarget {
+        let target = NoBarTarget()
+        target.textContentType = prompt
+        target.smartQuotesType = .no
+        target.smartDashesType = .no
+        target.text = text
+        return target
+    }
+
+    /// With no bar to offer it, delete right after a correction puts back what was typed, and the
+    /// next space keeps it. Elsewhere delete takes the space alone and the bar offers the word.
+    func testDeleteRightAfterACorrectionInPisPromptPutsBackWhatWasTyped() throws {
+        for (keys, text) in [
+            ("fix teh ", "fix the "), ("fix teh <", "fix teh"), ("fix teh < ", "fix teh "), ("fix teh <<", "fix te"),
+            ("fix teh,", "fix the,"), ("fix teh,<", "fix teh"), ("fix teh < teh ", "fix teh teh "),
+            // Not right after it: delete takes a character, back at the correction too.
+            ("fix teh a<", "fix the "), ("fix teh a<<", "fix the"), ("fix the <", "fix the"),
+        ] {
+            XCTAssertEqual(try typed(keys, in: promptField()), text, keys)
+        }
+        XCTAssertEqual(try typed("fix teh <", in: NoBarTarget()), "fix the")
+        // Mid-sentence the space after the word is held, not typed.
+        let target = promptField("fix ")
+        target.after = " bug"
+        XCTAssertEqual(try typed("teh <", in: target), "fix teh")
+    }
+
+    func testCodeInPisPromptStaysAsTyped() throws {
+        for text in [
+            "/modle ", "/skill:teh ", "@teh ", "@src/teh ", "$teh ", "--teh ", "=teh ", "foo(teh ", "foo_teh ", "fooTeh ", "isLinux ",
+            "npm run ", "tmux ", "argv, ", "herdr ", "impl ", "usize ",
+        ] {
+            XCTAssertEqual(try typed(text, in: promptField()), text)
+        }
+        XCTAssertEqual(try typed("teh ", in: promptField("run `")), "run `teh ")
+        XCTAssertEqual(try typed("(teh ", in: promptField()), "(the ")
+        XCTAssertEqual(try typed("npm ", in: NoBarTarget()), "nom ", "as before in other apps")
+        XCTAssertEqual(try typed("isLinux ", in: NoBarTarget()), "is Linux ")
+
+        let target = promptField()
+        target.autocorrectionType = .no
+        XCTAssertEqual(try typed("fix teh ", in: target), "fix teh ")
+    }
+
+    /// Where Pi's prompt keeps the bar (an iPad, Tools in the bar), it highlights only what space
+    /// will put in, and tapping code as typed there turns nothing down.
+    func testTheBarOffersNoCorrectionOfCodeAsSpaces() throws {
+        func highlighted(_ text: String, in target: NoBarTarget) throws -> String? {
+            var word: String?
+            try typed(text, in: target) { word = $0.suggestions.first(where: \.willAutoReplace)?.replacement }
+            return word
+        }
+        XCTAssertEqual(try highlighted("teh", in: promptField()), "the")
+        XCTAssertEqual(try highlighted("npm", in: NoBarTarget()), "nom")
+        for text in ["npm", "isLinux", "$teh"] {
+            XCTAssertNil(try highlighted(text, in: promptField()), text)
+        }
+
+        func kept(_ word: String, in target: NoBarTarget) throws -> (own: Bool, turnedDown: Bool) {
+            let suite = "KeyboardNoBarTests-\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let journal = TypingJournal(directory: folder, settings: TypingJournalSettings(defaults: defaults))
+            var own = false
+            let text = try typed(word, in: target, journal: journal) {
+                let literal = try XCTUnwrap($0.suggestions.first)
+                XCTAssertEqual(literal.kind, .keepLiteral)
+                $0.acceptSuggestion(literal)
+                own = $0.autocorrect.learnedWords.contains(word)
+            }
+            XCTAssertEqual(text, word + " ")
+            journal.flush()
+            _ = journal.writeCount // waits for the write
+            let stored = TypingJournal.load(from: folder.appendingPathComponent(TypingJournal.fileName))
+            return (own, stored.corrections.contains { $0.kind == .keptTyped })
+        }
+        // While the search for the last letter runs, the bar carries the words before it.
+        try typed("teh", in: promptField(), execution: .background) { engine in
+            let end = Date().addingTimeInterval(5)
+            while !engine.suggestions.contains(where: \.willAutoReplace), Date() < end {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            XCTAssertTrue(engine.suggestions.contains(where: \.willAutoReplace))
+            for kind in [KeyKind.shift, .character("x")] {
+                let key = try XCTUnwrap(engine.layout.key(kind)).frame
+                engine.touchBegan(id: 1, at: CGPoint(x: key.midX, y: key.midY))
+                engine.touchEnded(id: 1, at: CGPoint(x: key.midX, y: key.midY))
+            }
+            XCTAssertEqual(engine.target.documentContextBeforeInput, "tehX")
+            XCTAssertGreaterThan(engine.suggestions.count, 1)
+            XCTAssertFalse(engine.suggestions.contains(where: \.willAutoReplace))
+        }
+        XCTAssertTrue(try kept("npm", in: NoBarTarget()) == (true, true))
+        XCTAssertTrue(try kept("npm", in: promptField()) == (false, false))
+    }
+
     func testTheBarComesAndGoesWithTheField() {
         let (view, target, _) = keyboard()
         let tall = view.preferredHeight
@@ -337,13 +504,14 @@ private final class NoBarTarget: KeyboardTextTarget {
     var keyboardType: UIKeyboardType? = .default
     var textContentType: UITextContentType?
     var documentContextBeforeInput: String? { text.isEmpty ? nil : text }
-    var documentContextAfterInput: String? { nil }
+    var after: String?
+    var documentContextAfterInput: String? { after }
     var hasText: Bool { !text.isEmpty }
     var autocapitalizationType: UITextAutocapitalizationType? { UITextAutocapitalizationType.none }
     var returnKeyType: UIReturnKeyType? { .default }
     var keyboardAppearance: UIKeyboardAppearance? { .default }
-    var smartQuotesType: UITextSmartQuotesType? { .default }
-    var smartDashesType: UITextSmartDashesType? { .default }
+    var smartQuotesType: UITextSmartQuotesType? = .default
+    var smartDashesType: UITextSmartDashesType? = .default
     func insertText(_ text: String) { self.text += text }
     func deleteBackward() { if !text.isEmpty { text.removeLast() } }
 }

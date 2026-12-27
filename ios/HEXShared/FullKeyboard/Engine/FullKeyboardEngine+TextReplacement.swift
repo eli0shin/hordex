@@ -12,7 +12,7 @@ extension FullKeyboardEngine {
     func applyTextReplacement(ending: String) -> Bool {
         let decodeStarted = DispatchTime.now().uptimeNanoseconds
         let before = typingContext
-        guard field.takesWords, target.autocorrectionType != .no,
+        guard field.takesWords, target.autocorrectionType != .no, !endsInCode(before),
               let replaced = autocorrect.textReplacement(before: before) else { return false }
         let decodeUs = Int((DispatchTime.now().uptimeNanoseconds - decodeStarted) / 1_000)
         adaptiveLearning?.finish(token: replaced.typed, corrected: replaced.replacement, before: before)
