@@ -88,6 +88,8 @@ final class AutocorrectEngine {
     var suppressedInSession: Set<String> = []
     /// What undoing a correction put back, left alone where it stands (`AutocorrectEngine+Undo`).
     var putBack: [PutBack] = []
+    /// The field when `putBack` last kept up with it; nil when that was before the latest undo.
+    var putBackField: FieldText?
     /// Learn how I type: typos you fixed the same way twice, words you explicitly turned down, and
     /// single-word dictation fixes.
     private(set) var learning = TypingLearning()
@@ -309,18 +311,18 @@ final class AutocorrectEngine {
         clearDismantledCorrection()
     }
 
-    /// Records when Backspace erased a just-applied autocorrection back to where it began.
+    /// Records when Backspace erased a just-applied autocorrection, or what undoing one put
+    /// back, to where it began.
     func noteDeleteAcrossCorrection(beforeDelete: String?, afterDelete: String?) {
-        guard let lastCorrection,
-              let after = afterDelete,
-              lastCorrection.suffixAfterPrefix(in: after)?.isEmpty == true,
-              let before = beforeDelete,
-              let remaining = lastCorrection.suffixAfterPrefix(in: before),
-              !remaining.isEmpty,
-              remaining.count <= lastCorrection.corrected.count + 2,
-              lastCorrection.corrected.hasPrefix(remaining.prefix(lastCorrection.corrected.count))
-        else { return }
-        dismantledCorrection = lastCorrection
+        guard let before = beforeDelete, let after = afterDelete else { return }
+        let erased = ([lastCorrection].compactMap { $0 } + putBack.reversed().map(\.correction)).first { correction in
+            guard correction.suffixAfterPrefix(in: after)?.isEmpty == true,
+                  let remaining = correction.suffixAfterPrefix(in: before) else { return false }
+            return !remaining.isEmpty && remaining.count <= correction.corrected.count + 2
+                && correction.corrected.hasPrefix(remaining.prefix(correction.corrected.count))
+        }
+        guard let erased else { return }
+        dismantledCorrection = erased
         dismantledTypedAny = false
     }
 

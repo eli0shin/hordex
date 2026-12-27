@@ -100,15 +100,12 @@ final class AutocorrectPrecisionTests: XCTestCase {
             for ch in s { tap(ch == " " ? .space : .character(String(ch))) }
         }
 
-        // 1. Two-word context revision ("well see " -> "we’ll see "): the first delete puts "well see "
-        //    back. Erased to empty after that and typed again, it is revised again.
+        // 1. Two-word context revision ("well see " -> "we’ll see ") erased to empty and retyped stays "well see ".
         typeWord("well see ")
         XCTAssertEqual(SmartPunctuation.plain(target.text), "we'll see ")
-        tap(.delete)
-        XCTAssertEqual(SmartPunctuation.plain(target.text), "well see ")
         while target.hasText { tap(.delete) }
         typeWord("well see ")
-        XCTAssertEqual(SmartPunctuation.plain(target.text), "we'll see ")
+        XCTAssertEqual(SmartPunctuation.plain(target.text), "well see ")
 
         // 2. Long (>64 char) prefix with emoji + punctuation ending ("backwindow,").
         while target.hasText { target.deleteBackward() }

@@ -1023,6 +1023,7 @@ final class FullKeyboardEngine {
         // The held space is a boundary question that deletes nothing: ask it before forgetting
         // what Hex typed, and keep the record when it answers, as the text has not changed.
         if takesSwipeBack, dropsHeldSpace() { return }
+        syncPutBack()
         retroactiveRepair.clearTransient()
         // Right after a swipe, delete takes back its whole word (and the space it added),
         // unless its experiment asks for one character at a time, as anywhere else.
@@ -1170,8 +1171,9 @@ final class FullKeyboardEngine {
         guard let token = AutocorrectEngine.currentToken(in: before), !endsInCode(before) else { return false }
         if field.takesWords, target.autocorrectionType != .no,
            let undone = autocorrect.consumeDismantledRetype(beforeInput: before) {
-            typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))])
-            for change in undone {
+            let fresh = undone.filter { !$0.wasUndone }
+            if !fresh.isEmpty { typingLog?.edit("autocorrect_undo", [TypingLogField("revertedVia", .string("retype"))]) }
+            for change in fresh {
                 learning?.record(.undone, typed: change.to, final: change.from, language: change.language?.rawValue)
             }
             return false

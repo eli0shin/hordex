@@ -147,14 +147,57 @@ final class UndoneCorrectionsTests: XCTestCase {
         XCTAssertEqual(target.text, "away form the ")
     }
 
-    func testErasingACorrectionAndTypingTheWordAgainCounts() throws {
-        for undone in 1 ... 3 {
-            let engine = try keyboard()
-            type("teh ", on: engine)
-            while target.hasText { tap(.delete, on: engine) }
-            type("teh cat ", on: engine)
-            XCTAssertEqual(target.text, "teh cat ")
-            XCTAssertEqual(listed, undone == 3 ? ["teh"] : [])
+    /// In Pi's prompt the first of the deletes undoes the correction, and typing the word again is
+    /// no second undo.
+    func testErasingACorrectionAndTypingTheWordAgainCountsOnce() throws {
+        for inPi in [true, false] {
+            for undone in 1 ... 3 {
+                let engine = try keyboard(inPi: inPi)
+                type("fix teh ", on: engine)
+                XCTAssertEqual(target.text, "fix the ")
+                for _ in 1 ... 2 {
+                    while target.text != "fix " { tap(.delete, on: engine) }
+                    type("teh ", on: engine)
+                    XCTAssertEqual(target.text, "fix teh ")
+                }
+                XCTAssertEqual(listed, undone == 3 ? ["teh"] : [])
+            }
+            TypingJournal.removeLearnedWord("teh", in: directory, settings: settings)
+        }
+    }
+
+    func testAnUndoneWordErasedForAnotherIsCorrectedWhenTypedNext() throws {
+        let engine = try keyboard(inPi: true)
+        type("fix ", on: engine)
+        try undoTeh(on: engine)
+        while target.text != "fix " { tap(.delete, on: engine) }
+        type("cat teh ", on: engine)
+        XCTAssertEqual(target.text, "fix cat the ")
+    }
+
+    func testAnUndoneWordStaysWhenTheTextBeforeItChanges() throws {
+        for inPi in [true, false] {
+            for start in ["fix ", String(repeating: "notes and open ", count: 6)] {
+                let engine = try keyboard(inPi: inPi)
+                target.insertText(start)
+                engine.textDidChange()
+                now += 1
+                try undoTeh(on: engine)
+                func move(_ offset: Int) {
+                    target.adjustTextPosition(byCharacterOffset: offset)
+                    engine.textDidChange()
+                    now += 1
+                }
+                // A word typed near it, then one letter of it deleted.
+                move(-4)
+                type(" cat", on: engine)
+                tap(.delete, on: engine)
+                move(4)
+                let edited = String(start.dropLast()) + " ca teh"
+                XCTAssertEqual(target.text, edited)
+                type(" ", on: engine)
+                XCTAssertEqual(target.text, edited + " ")
+            }
         }
     }
 

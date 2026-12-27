@@ -2,17 +2,32 @@ import Foundation
 
 /// Undoing an autocorrection, and keeping a word over one. An undo puts back what you typed and
 /// leaves it alone where it stands (`PutBack`), so space or the next word doesn't correct it
-/// again; typed anywhere else, the word is corrected as before. The third undo of the same
-/// correction learns the word (`LearnedWordsStore.recordUndo`). Tapping the word in the strip
-/// keeps it at once.
+/// again, even erased and typed there again; typed anywhere else, the word is corrected as
+/// before. The third undo of the same correction learns the word
+/// (`LearnedWordsStore.recordUndo`). Tapping the word in the strip keeps it at once.
 @MainActor
 extension AutocorrectEngine {
+    /// The field's text around the cursor.
+    struct FieldText: Equatable {
+        var before: String
+        var selected: String
+        var after: String
+    }
+
     /// Words an undo put back, and the text before them.
     struct PutBack: Equatable {
         static let limit = 16
 
-        let lead: String
+        private(set) var lead: String
         let words: String
+        /// What the undo took back.
+        let changes: [AppliedCorrection.Change]
+
+        /// The words as a correction already undone: erased and typed again there, they stay
+        /// (`noteDeleteAcrossCorrection`).
+        var correction: AppliedCorrection {
+            AppliedCorrection(original: words, corrected: words, changes: changes, anchor: lead + words)
+        }
 
         /// Whether `before` ends right after one of the words, with the same text before it.
         /// Hosts give a window of a long text, so only its end is compared
@@ -27,21 +42,44 @@ extension AutocorrectEngine {
             }
         }
 
-        /// Whether `text`, the field's, still has something of the words after `lead`. Once they
-        /// are gone (deleted, or sent), the same words typed there are new ones.
-        func stands(in text: String) -> Bool {
+        /// Whether the cursor is where the words began and they aren't after it: they were erased
+        /// or sent. Typing them there again always passes here.
+        func isGone(from field: FieldText) -> Bool {
+            correction.suffixAfterPrefix(in: field.before)?.isEmpty == true
+                && !(field.selected + field.after).hasPrefix(words.prefix(1))
+        }
+
+        /// The text at the cursor changed from `old` to `new`: before the words, it is part of
+        /// `lead` now.
+        mutating func follow(_ old: FieldText, to new: FieldText) {
             let tail = AppliedCorrection.anchorTail
-            let start = lead.suffix(tail) + words.prefix(1)
-            return lead.count >= tail ? text.contains(start) : text.hasPrefix(start)
+            var ahead: Substring
+            if old.before.count < tail {
+                guard lead.hasPrefix(old.before) else { return }
+                ahead = lead.dropFirst(old.before.count)
+            } else {
+                guard let range = lead.range(of: old.before.suffix(tail), options: .backwards) else { return }
+                ahead = lead[range.upperBound...]
+            }
+            guard ahead.hasPrefix(old.selected) else { return }
+            ahead = ahead.dropFirst(old.selected.count)
+            let next = String(ahead) + String(words.prefix(1))
+            guard new.after.hasPrefix(next) || next.hasPrefix(new.after) else { return }
+            lead = new.before + String(ahead)
         }
     }
 
     /// You took `changes` back, which left `words` after the text `lead`.
     func tookBack(_ changes: [AppliedCorrection.Change], leaving words: String, after lead: String) {
         guard !changes.isEmpty else { return }
-        let place = PutBack(lead: lead, words: words)
-        putBack.removeAll { $0 == place }
-        putBack = (putBack + [place]).suffix(PutBack.limit)
+        let undone = changes.map { change in
+            var change = change
+            change.wasUndone = true
+            return change
+        }
+        putBack.removeAll { $0.lead == lead && $0.words == words }
+        putBack = (putBack + [PutBack(lead: lead, words: words, changes: undone)]).suffix(PutBack.limit)
+        putBackField = nil
         var counted: [AppliedCorrection.Change] = []
         for change in changes where !change.wasUndone {
             let isSame: (AppliedCorrection.Change) -> Bool = {
@@ -60,9 +98,15 @@ extension AutocorrectEngine {
         return putBack.contains { $0.holdsWord(endingAt: before) }
     }
 
-    /// `text` is all the host shows of the field now.
-    func forgetPutBack(missingFrom text: String) {
-        putBack.removeAll { !$0.stands(in: text) }
+    /// Keeps up with the field: edits before what undos put back move it, and what is gone is
+    /// forgotten.
+    func syncPutBack(with field: FieldText) {
+        // The text after the cursor stays the same through an edit, not through a move.
+        if let old = putBackField, old.before != field.before, !field.after.isEmpty, old.after == field.after {
+            for index in putBack.indices { putBack[index].follow(old, to: field) }
+        }
+        putBack.removeAll { $0.isGone(from: field) }
+        putBackField = field
     }
 
     /// You tapped `word`, as you typed it, over its correction.
@@ -87,10 +131,14 @@ extension AutocorrectEngine {
 
 @MainActor
 extension FullKeyboardEngine {
-    /// Drops what undos put back once the field no longer has it.
+    /// Before and after every edit, and when the host reports one or a move
+    /// (`AutocorrectEngine.syncPutBack`).
     func syncPutBack() {
         guard !autocorrect.putBack.isEmpty, ownEditDepth == 0 else { return }
-        let rest = (target.selectedText ?? "") + (target.documentContextAfterInput ?? "")
-        autocorrect.forgetPutBack(missingFrom: (typingContext ?? "") + SmartPunctuation.plain(rest))
+        autocorrect.syncPutBack(with: .init(
+            before: typingContext ?? "",
+            selected: SmartPunctuation.plain(target.selectedText ?? ""),
+            after: SmartPunctuation.plain(target.documentContextAfterInput ?? "")
+        ))
     }
 }

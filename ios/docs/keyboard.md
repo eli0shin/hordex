@@ -1781,8 +1781,9 @@ left slot offers what you typed, highlighted with an undo arrow (Apple's text vi
 it in a bubble under the word, which a keyboard can't draw); tapping it puts that back,
 without the space. What an undo puts back is left alone for as long as it stands there
 (`AutocorrectEngine.PutBack`): space, the next word or a cursor that comes back doesn't
-correct it. Typed anywhere else, or there again once it is erased or sent, it is corrected as
-before, until its third undo makes it one of your own words. Space keeps the fix. The offer
+correct it, nor does an edit to the text before it, and erased with delete and typed there
+again it stays too (that is no other undo). Typed anywhere else, or in the next message, it is
+corrected as before, until its third undo makes it one of your own words. Space keeps the fix. The offer
 comes back whenever the cursor is at the end of the latest autocorrection again, revisions
 ("well see" to "we'll see") and joins included. Text replacements offer none, as on Apple's.
 
