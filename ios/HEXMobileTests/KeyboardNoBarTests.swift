@@ -501,6 +501,88 @@ final class KeyboardNoBarTests: XCTestCase {
         }
     }
 
+    /// Docked or floated with a notice up in a field with no suggestions, the notice moves between the
+    /// card over row 1 and the floating keyboard's bar, and what else that bar had goes.
+    func testDockingAndFloatingMoveANotice() throws {
+        let (view, _, _) = keyboard(terminal, fullAccess: false, pad: .floating)
+        view.didInsertDictation("ls -la")
+        view.showFullAccessHint()
+        layout(view)
+        XCTAssertEqual(view.plane.coveredRows, [])
+        func hint() -> Bool { view.stripView.words.subviews.contains { $0 is FullAccessHintView && !$0.isHidden } }
+        func undo() -> Bool {
+            view.stripView.words.subviews.contains { ($0 as? UIButton)?.configuration?.title == "Undo dictation" && !$0.isHidden }
+        }
+        for _ in 0..<2 {
+            view.engine.pad = .docked(.mini)
+            layout(view)
+            layout(view)
+            var q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
+            XCTAssertFalse(view.engine.showsBar)
+            XCTAssertTrue(hint())
+            XCTAssertTrue(view.stripView.showsCard)
+            XCTAssertEqual(view.plane.coveredRows, [0])
+            XCTAssertTrue(view.stripView.frame.contains(q))
+
+            view.engine.pad = .floating
+            layout(view)
+            layout(view)
+            q = try XCTUnwrap(view.engine.layout.key(.character("q"))).frame
+            XCTAssertTrue(view.engine.showsBar)
+            XCTAssertTrue(hint())
+            XCTAssertFalse(view.stripView.showsCard)
+            XCTAssertEqual(view.plane.coveredRows, [], "q to p are back")
+            XCTAssertTrue(view.hitTest(CGPoint(x: q.midX, y: q.midY), with: nil) === view.plane)
+        }
+        view.hideFullAccessHint()
+        view.didInsertDictation("ls -la")
+        XCTAssertTrue(undo())
+        view.engine.pad = .docked(.mini)
+        layout(view)
+        XCTAssertFalse(undo(), "nothing of the bar's is left over the keys")
+    }
+
+    /// Floated while dictating below the bar, the dictation takes the bar: no suggestions behind its
+    /// dots. Docked again, the suggestions carry on, and they are there once it ends.
+    func testFloatingWhileDictatingPutsTheSuggestionsAway() {
+        let (view, _, model) = keyboard(pad: .docked(.mini))
+        func dictate(_ state: KeyboardDictationState) {
+            let t0 = 10_000.0
+            model.liveText.begin(showsPreview: false, typesIntoField: false)
+            model.configureFixture(
+                snapshot: KeyboardSnapshot(state: state, heartbeat: t0, expiresAt: t0 + 900, recordingStartedAt: t0 - 1, audioLevel: 0.4, jobID: "live"),
+                now: t0
+            )
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            layout(view)
+        }
+        for endsDocked in [false, true] {
+            dictate(.recording)
+            XCTAssertFalse(view.stripView.isHidden)
+            XCTAssertEqual(view.plane.coveredRows, [3])
+            view.engine.pad = .floating
+            layout(view)
+            XCTAssertTrue(view.stripView.isHidden, "the dots have the bar")
+            XCTAssertEqual(view.plane.coveredRows, [], "the bottom row is back")
+            if endsDocked {
+                view.engine.pad = .docked(.mini)
+                layout(view)
+                XCTAssertFalse(view.stripView.isHidden)
+                XCTAssertEqual(view.stripView.alpha, 1)
+                XCTAssertTrue(view.stripView.isDictating)
+                XCTAssertEqual(view.plane.coveredRows, [3])
+            }
+            dictate(.ready)
+            XCTAssertFalse(view.stripView.isHidden)
+            XCTAssertEqual(view.stripView.alpha, 1)
+            XCTAssertFalse(view.stripView.isDictating)
+            XCTAssertFalse(view.hexKey.isHidden)
+            XCTAssertEqual(view.plane.coveredRows, [])
+            view.engine.pad = .docked(.mini)
+            layout(view)
+        }
+    }
+
     /// A dictation that starts in a floating iPad keyboard's bar and ends docked, below the bar, gives
     /// the bar back.
     func testDockingWhileDictatingBringsTheBarBack() {
