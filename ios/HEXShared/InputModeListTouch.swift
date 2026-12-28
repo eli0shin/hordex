@@ -36,11 +36,22 @@ final class InputModeListTouch {
 }
 
 extension KeyboardPosture {
+    /// The Duo's screen as it is now. After it opens, iOS sometimes leaves the keyboard's window on
+    /// the closed phone's screen (Record typing logs, iOS 27.3.1). A keyboard 600 pt wide is on the
+    /// open one: closed it is at most 528. A view as tall as the closed screen is iOS's stand-in
+    /// before the keyboard has its size, and says nothing.
+    nonisolated static func screenSize(reported: CGSize, keyboard: CGSize) -> CGSize {
+        let closedSide = min(reported.width, reported.height)
+        guard closedSide < 600, keyboard.width >= 600, keyboard.height < closedSide else { return reported }
+        return keyboard.width > 669 ? CGSize(width: 951, height: 669) : CGSize(width: 669, height: 951)
+    }
+
     /// The posture as `window` shows it now; nil on the Duo before the keyboard has a window,
     /// where Hex takes Apple's keyboard to be split.
     @MainActor static func current(in window: UIWindow?) -> KeyboardPosture? {
         guard FullKeyboardView.isFoldable else { return .phone }
-        guard let screen = window?.windowScene?.screen ?? window?.screen else { return nil }
-        return current(screenSize: screen.bounds.size, isFoldable: true)
+        guard let window else { return nil }
+        let screen = window.windowScene?.screen ?? window.screen
+        return current(screenSize: screenSize(reported: screen.bounds.size, keyboard: window.bounds.size), isFoldable: true)
     }
 }

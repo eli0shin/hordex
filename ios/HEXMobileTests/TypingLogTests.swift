@@ -114,6 +114,33 @@ final class TypingLogTests: XCTestCase {
         XCTAssertEqual(fresh.first?["keys"] as? [String], ["q", "w"])
     }
 
+    /// The window's and the screen's size go with every layout, and a new line says when only
+    /// they changed. A touch-down iOS moved says where iOS had put it.
+    func testLayoutsSayWhichWindowAndScreenTheyWereOn() throws {
+        let rig = makeRig(logging: true)
+        let logger = try XCTUnwrap(rig.logger)
+        let size = rig.view.bounds.size
+        logger.viewGeometry(size: size, safeArea: .zero, window: size, screen: CGSize(width: 461, height: 678))
+        logger.commitGeometry()
+        logger.viewGeometry(size: size, safeArea: .zero, window: size, screen: CGSize(width: 461, height: 678))
+        logger.commitGeometry()
+        logger.viewGeometry(size: size, safeArea: .zero, window: size, screen: CGSize(width: 669, height: 951))
+        logger.commitGeometry()
+        var sample = TypingLogTouchSample(point: CGPoint(x: 600, y: 60), timestamp: clock)
+        sample.movedFrom = CGPoint(x: 460.67, y: 60)
+        logger.touch(.began, id: 1, sample: sample, key: nil)
+        logger.endSession(reason: "disappear")
+        rig.store?.waitUntilWritten()
+        let all = try lines(XCTUnwrap(TypingLogStore.days(in: directory).first).url)
+        let layouts = all.filter { $0["type"] as? String == "layout" }
+        XCTAssertTrue(layouts.first?["window"] is NSNull)
+        XCTAssertTrue(layouts.first?["screen"] is NSNull)
+        XCTAssertEqual(layouts.compactMap { $0["screen"] as? [Double] }, [[461, 678], [669, 951]])
+        XCTAssertEqual(layouts.last?["window"] as? [Double], [size.width, size.height])
+        XCTAssertEqual(layouts.last?["cause"] as? String, "geometry")
+        XCTAssertEqual(all.first { $0["type"] as? String == "touch" }?["movedFrom"] as? [Double], [460.67, 60])
+    }
+
     func testADayStopsAtItsCapWithOneCapLineEvenAcrossProcesses() throws {
         let cap = 4096
         let padding = TypingLogField("pad", .string(String(repeating: "x", count: 200)))

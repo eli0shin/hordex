@@ -125,14 +125,15 @@ Written when the key layout or shift changes, and when a session starts.
 - `hash`: 16 hex digits over every key's id, frame and hit frame and the strip.
   Touches name it in `layout`.
 - `cause`: `session`, `field`, `layout` (width, orientation, globe), `geometry`
-  (view size or safe area only), `layer_key` (123/#+=/ABC pressed),
+  (view size, safe area, window or screen only), `layer_key` (123/#+=/ABC pressed),
   `layer_auto` (space or return went back to letters), `layer_slide` (hold 123,
   slide, let go), `shift_key`, `typed` (a one-shot shift turned off), `auto`
   (auto-capitalization), `cancel`, `language` (the keyboard layout changed),
   `letters` (its letters' arrangement changed).
 - `layer` (`letters`/`numbers`/`symbols`), `shift` (`off`/`on`/`locked`),
   `shiftHeld` (only when true), `field` (`text`/`url`/`email`), `orientation`,
-  `width`, `height` (the keys' layout), `view` `[w, h]`, `safeArea`,
+  `width`, `height` (the keys' layout), `view` `[w, h]`, `safeArea`, `window` and `screen`
+  `[w, h]` (the keyboard's window and the screen it is on, null before it has one),
   `horizontalInset` (landscape), `globe`, `hexPlacement`, `language`
   (`en`/`nb`/`es`/`de`), `letters` (`own`/`qwerty`/`qwertz`/`azerty`/`dvorak`,
   Settings › Keyboard › Languages › Layout).
@@ -156,7 +157,7 @@ One finger sample on the keys (not the strip, whose buttons log `ui`/`edit`).
 
 - `phase`: `began`, `moved`, `ended`, `cancelled`. `id`: the finger, stable
   from began to ended.
-- `x`, `y`: the raw touch location. `r`: `majorRadius`, `rt`:
+- `x`, `y`: the raw touch location (see `movedFrom`). `r`: `majorRadius`, `rt`:
   `majorRadiusTolerance` (pt). `force` and `maxForce` only on devices with
   force. `ts`: `UITouch.timestamp` in ms (monotonic, same clock as `mt`).
 - `layout`: the layout hash at the time.
@@ -172,6 +173,8 @@ One finger sample on the keys (not the strip, whose buttons log `ui`/`edit`).
   key below it (`FullKeyboardEngine.takesStripTouch`; `y` is then above the
   keys); otherwise the engine uses the hit frames as logged, so `key` on
   `began` is the key under the point.
+- `movedFrom` `[x, y]`, on a `began` only: where iOS had put a touch-down it moved off the
+  finger's place ([keyboard](keyboard.md), "After the Duo opens"); `x` and `y` are the real place.
 - `moved` is throttled: a sample is written once the finger has moved at least
   2 pt and 8 ms since the last line for it, or when it slides onto another key.
 

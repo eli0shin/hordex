@@ -300,8 +300,15 @@ final class FullKeyboardView: UIView {
         hexKey.onMenuDrag = { [weak self] point in self?.forwardMenuPoint(point, release: false) }
         hexKey.onMenuRelease = { [weak self] point in self?.forwardMenuPoint(point, release: true) }
         hexKey.yieldsTouch = { [weak self] point in
-            guard let self, self.hexKey.inStrip else { return false }
-            return self.engine.takesStripTouch(at: self.hexKey.convert(point, to: self.plane))
+            guard let self else { return false }
+            let point = self.hexKey.convert(point, to: self.plane)
+            // Among the keys, a touch iOS may have moved here goes to the plane, which finds its key.
+            return self.hexKey.inStrip ? self.engine.takesStripTouch(at: point) : self.plane.mayBeMoved(point)
+        }
+        plane.onHexKeyDown = { [weak self] in self?.hexKey.isHighlighted = true }
+        plane.onHexKeyUp = { [weak self] onKey in
+            self?.hexKey.isHighlighted = false
+            if onKey { self?.hexKeyHeld() }
         }
 
         plane.onKeyDown = { [weak self] _ in self?.keyFeedback() }
@@ -408,10 +415,17 @@ final class FullKeyboardView: UIView {
     /// A typing log session began: write the layout, shift, and suggestions as they are now.
     func typingLogSessionBegan() {
         guard let log = engine.typingLog else { return }
-        log.viewGeometry(size: bounds.size, safeArea: safeAreaInsets)
+        logGeometry(to: log)
         engine.logState("session")
         log.commitGeometry()
         log.suggestionsChanged(engine.suggestions)
+    }
+
+    private func logGeometry(to log: TypingLogger?) {
+        log?.viewGeometry(
+            size: bounds.size, safeArea: safeAreaInsets,
+            window: window?.bounds.size, screen: (window?.windowScene?.screen ?? window?.screen)?.bounds.size
+        )
     }
 
     @objc private func globeTapped() {
@@ -460,7 +474,8 @@ final class FullKeyboardView: UIView {
     /// way up, so the size classes alone can't tell its postures apart.
     private func syncPosture() {
         guard let screen = window?.windowScene?.screen ?? window?.screen else { return }
-        let size = screen.bounds.size
+        let size = Self.isFoldable
+            ? KeyboardPosture.screenSize(reported: screen.bounds.size, keyboard: bounds.size) : screen.bounds.size
         let posture = KeyboardPosture.current(screenSize: size, isFoldable: Self.isFoldable)
         let inset = posture == .phone ? 0 : max(0, (size.width - bounds.width) / 2)
         let phoneSize = KeyboardPhoneSize.current(screenSize: size)
@@ -765,7 +780,7 @@ final class FullKeyboardView: UIView {
         engine.performBatchUpdates {
             syncPosture()
             let isLandscape = orientation == .landscape
-            engine.typingLog?.viewGeometry(size: bounds.size, safeArea: safeAreaInsets)
+            logGeometry(to: engine.typingLog)
             engine.orientation = orientation
             engine.horizontalInset = isLandscape ? max(safeAreaInsets.left, safeAreaInsets.right) : 0
             engine.width = bounds.width
@@ -1094,6 +1109,10 @@ final class FullKeyboardView: UIView {
         panel.onCancel = { [weak self] in
             self?.typingLog?.ui("dictation_cancel")
             self?.model.onCancelTap?()
+        }
+        panel.mayBeMoved = { [weak self, weak panel] point in
+            guard let self, let panel else { return false }
+            return self.plane.mayBeMoved(panel.convert(point, to: self.plane))
         }
         panel.hexOnLeading = engine.layout.hexOnLeading
         insertSubview(panel, belowSubview: callout)

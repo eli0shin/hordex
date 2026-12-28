@@ -283,6 +283,10 @@ final class HexKeyRecordingPanel: UIView {
     var palette = FullKeyboardPalette(isDark: false) { didSet { if palette != oldValue { applyPalette() } } }
     var onDone: (() -> Void)?
     var onCancel: (() -> Void)?
+    /// Whether iOS may have moved a touch-down here from farther right, off ✓ (`TouchDownQueue`).
+    var mayBeMoved: ((_ point: CGPoint) -> Bool)?
+    /// Following a touch iOS moved off ✓, which gets none of it.
+    private var followsMovedTouch = false
 
     let scope: DotScopeHostView
     private let well = UIView()
@@ -516,6 +520,53 @@ final class HexKeyRecordingPanel: UIView {
         }
         well.frame = row.dots.offsetBy(dx: -origin.x, dy: -origin.y)
         scope.frame = well.bounds
+    }
+
+    /// A touch no button took. One iOS moved here presses ✓ where the finger really is, as the
+    /// keys do with theirs. Returns whether the panel has the touch.
+    func buttonlessTouch(_ phase: UITouch.Phase, at point: CGPoint) -> Bool {
+        if phase == .began { followsMovedTouch = mayBeMoved?(point) == true }
+        guard followsMovedTouch else { return false }
+        let onDone = doneButton.isEnabled && doneButton.point(inside: doneButton.convert(point, from: self), with: nil)
+        switch phase {
+        case .ended, .cancelled:
+            followsMovedTouch = false
+            highlightDone(false)
+            if phase == .ended, onDone { done() }
+        default:
+            highlightDone(onDone)
+        }
+        return true
+    }
+
+    private func highlightDone(_ on: Bool) {
+        guard doneButton.isHighlighted != on else { return }
+        doneButton.isHighlighted = on
+        doneButton.setNeedsDisplay()
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, buttonlessTouch(.began, at: touch.location(in: self)) else {
+            return super.touchesBegan(touches, with: event)
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, buttonlessTouch(.moved, at: touch.location(in: self)) else {
+            return super.touchesMoved(touches, with: event)
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, buttonlessTouch(.ended, at: touch.location(in: self)) else {
+            return super.touchesEnded(touches, with: event)
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, buttonlessTouch(.cancelled, at: touch.location(in: self)) else {
+            return super.touchesCancelled(touches, with: event)
+        }
     }
 
     @objc private func done() { onDone?() }

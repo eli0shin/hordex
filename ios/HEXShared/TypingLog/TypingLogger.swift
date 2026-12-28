@@ -80,6 +80,8 @@ final class TypingLogger {
         var shiftHeld = false
         var viewSize: CGSize = .zero
         var safeArea: UIEdgeInsets = .zero
+        var windowSize: CGSize?
+        var screenSize: CGSize?
         /// The view's size or safe area changed since the last `layout` line.
         var geometryChanged = false
         var context: TypingLogContext?
@@ -186,13 +188,17 @@ final class TypingLogger {
         emitLayout(cause: cause)
     }
 
-    /// The keyboard view's size or safe area, before the layout follows it. The next
-    /// `layout` line carries it; `commitGeometry` writes one if the layout didn't change.
-    func viewGeometry(size: CGSize, safeArea: UIEdgeInsets) {
+    /// The keyboard view's size or safe area, its window's size and its screen's, before the
+    /// layout follows them. The next `layout` line carries them; `commitGeometry` writes one if
+    /// the layout didn't change.
+    func viewGeometry(size: CGSize, safeArea: UIEdgeInsets, window: CGSize?, screen: CGSize?) {
         guard var current = session, !current.skipped,
-              size != current.viewSize || safeArea != current.safeArea else { return }
+              size != current.viewSize || safeArea != current.safeArea
+              || window != current.windowSize || screen != current.screenSize else { return }
         current.viewSize = size
         current.safeArea = safeArea
+        current.windowSize = window
+        current.screenSize = screen
         current.geometryChanged = true
         session = current
     }
@@ -216,6 +222,8 @@ final class TypingLogger {
             TypingLogField("height", .pt(layout.totalHeight)),
             TypingLogField("view", .array([.pt(current.viewSize.width), .pt(current.viewSize.height)])),
             TypingLogField("safeArea", TypingLogSessionInfo.insets(current.safeArea)),
+            TypingLogField("window", TypingLogSessionInfo.size(current.windowSize)),
+            TypingLogField("screen", TypingLogSessionInfo.size(current.screenSize)),
             TypingLogField("horizontalInset", .pt(layout.horizontalInset)),
             TypingLogField("globe", .bool(layout.showsGlobe)),
             TypingLogField("hexPlacement", .string(layout.hexPlacement.rawValue)),
@@ -300,6 +308,9 @@ final class TypingLogger {
         if sample.maximumPossibleForce > 0 {
             fields.insert(TypingLogField("force", .number(Double(sample.force), places: 3)), at: 6)
             fields.insert(TypingLogField("maxForce", .number(Double(sample.maximumPossibleForce), places: 3)), at: 7)
+        }
+        if let from = sample.movedFrom {
+            fields.append(TypingLogField("movedFrom", .array([.pt(from.x), .pt(from.y)])))
         }
         if let under, under.kind != key?.kind {
             fields.append(TypingLogField("under", .string(Self.keyID(under.kind))))

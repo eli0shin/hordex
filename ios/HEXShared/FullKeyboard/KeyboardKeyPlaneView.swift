@@ -28,6 +28,14 @@ final class KeyboardKeyPlaneView: UIView {
     var onKeyDown: ((KeyKind) -> Void)?
     /// Called when long-press accents open.
     var onAccentMenuOpened: (() -> Void)?
+    /// A touch iOS moved off the Hex key, which is a view of its own (`TouchDownQueue`): down, and
+    /// then up, with whether it was still on the key.
+    var onHexKeyDown: (() -> Void)?
+    var onHexKeyUp: ((_ onKey: Bool) -> Void)?
+    private var hexKeyTouch: Int?
+    /// The width of the screen the window is on; tests give their own.
+    lazy var screenWidth: () -> CGFloat? = { [weak self] in self?.window?.screen.bounds.width }
+    let touchDowns = TouchDownQueue()
 
     private var touchIDs: [ObjectIdentifier: Int] = [:]
     private var nextTouchID = 0
@@ -100,6 +108,12 @@ final class KeyboardKeyPlaneView: UIView {
         isMultipleTouchEnabled = true
         contentMode = .redraw
         isAccessibilityElement = false
+        touchDowns.deliver = { [weak self] in self?.deliver($0) }
+        touchDowns.drop = { [weak self] down, cancel in
+            guard let self else { return }
+            self.typingLog?.touch(.began, id: down.id, sample: down.sample, key: nil, under: nil)
+            self.typingLog?.touch(.cancelled, id: cancel.id, sample: cancel.sample, key: nil, under: nil)
+        }
     }
 
     @available(*, unavailable)
@@ -693,38 +707,74 @@ final class KeyboardKeyPlaneView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             guard let id = id(for: touch, creating: true) else { continue }
-            began(id: id, sample: TypingLogTouchSample(touch, in: self))
+            receive(.began, id: id, sample: TypingLogTouchSample(touch, in: self))
         }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             guard let id = id(for: touch, creating: false) else { continue }
-            if let swipe, let coalesced = event?.coalescedTouches(for: touch), coalesced.count > 1 {
-                for intermediate in coalesced.dropLast() {
-                    swipe.recordCoalesced(id: id, point: intermediate.location(in: self), time: intermediate.timestamp)
-                }
-            }
-            moved(id: id, sample: TypingLogTouchSample(touch, in: self))
+            receive(.moved, id: id, sample: TypingLogTouchSample(touch, in: self), coalesced: coalesced(touch, event))
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             guard let id = touchIDs.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
-            if let swipe, swipe.owns(id), let coalesced = event?.coalescedTouches(for: touch), coalesced.count > 1 {
-                for intermediate in coalesced.dropLast() {
-                    swipe.recordCoalesced(id: id, point: intermediate.location(in: self), time: intermediate.timestamp)
-                }
-            }
-            ended(id: id, sample: TypingLogTouchSample(touch, in: self))
+            receive(.ended, id: id, sample: TypingLogTouchSample(touch, in: self), coalesced: coalesced(touch, event))
         }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             guard let id = touchIDs.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
-            cancelled(id: id, sample: TypingLogTouchSample(touch, in: self))
+            receive(.cancelled, id: id, sample: TypingLogTouchSample(touch, in: self))
+        }
+    }
+
+    /// Where a swipe's finger was between two samples.
+    private func coalesced(_ touch: UITouch, _ event: UIEvent?) -> [TypingLogTouchSample] {
+        guard swipe != nil, let all = event?.coalescedTouches(for: touch), all.count > 1 else { return [] }
+        return all.dropLast().map { TypingLogTouchSample($0, in: self) }
+    }
+
+    /// A sample as iOS gives it. A touch-down iOS may have moved waits for the real one.
+    func receive(_ phase: TypingLogTouchPhase, id: Int, sample: TypingLogTouchSample, coalesced: [TypingLogTouchSample] = []) {
+        touchDowns.add(
+            TouchDownQueue.Touch(phase: phase, id: id, sample: sample, coalesced: coalesced),
+            mayBeMoved: mayBeMoved(sample.point)
+        )
+    }
+
+    /// Whether iOS may have moved a touch-down to `point` from farther right (`TouchDownQueue`).
+    func mayBeMoved(_ point: CGPoint) -> Bool {
+        TouchDownQueue.mayBeMoved(x: point.x, keyboardWidth: bounds.width, screenWidth: screenWidth())
+    }
+
+    private func deliver(_ touch: TouchDownQueue.Touch) {
+        let id = touch.id, sample = touch.sample
+        if touch.phase == .began, sample.movedFrom != nil, engine.layout.hitTest(sample.point)?.kind == .hex {
+            typingLog?.touch(.began, id: id, sample: sample, key: engine.layout.key(.hex), under: engine.layout.key(.hex))
+            hexKeyTouch = id
+            onHexKeyDown?()
+            return
+        }
+        if hexKeyTouch == id {
+            guard touch.phase == .ended || touch.phase == .cancelled else { return }
+            let hex = engine.layout.key(.hex)
+            typingLog?.touch(touch.phase, id: id, sample: sample, key: hex, under: engine.layout.hitTest(sample.point))
+            hexKeyTouch = nil
+            onHexKeyUp?(touch.phase == .ended && engine.layout.hitTest(sample.point)?.kind == .hex)
+            return
+        }
+        if let swipe, touch.phase == .moved || touch.phase == .ended && swipe.owns(id) {
+            for point in touch.coalesced { swipe.recordCoalesced(id: id, point: point.point, time: point.timestamp) }
+        }
+        switch touch.phase {
+        case .began: began(id: id, sample: sample)
+        case .moved: moved(id: id, sample: sample)
+        case .ended: ended(id: id, sample: sample)
+        case .cancelled: cancelled(id: id, sample: sample)
         }
     }
 
@@ -954,6 +1004,11 @@ final class KeyboardKeyPlaneView: UIView {
             typingLog?.ui("touches_cancelled", [TypingLogField("count", .int(touchIDs.count))])
         }
         touchIDs.removeAll()
+        touchDowns.removeAll()
+        if hexKeyTouch != nil {
+            hexKeyTouch = nil
+            onHexKeyUp?(false)
+        }
         for work in accentHoldWork.values { work.cancel() }
         accentHoldWork.removeAll()
         stopDeleteRepeat()

@@ -344,6 +344,11 @@ nonisolated struct TypingLogSessionInfo: Sendable {
         .array([.pt(insets.top), .pt(insets.left), .pt(insets.bottom), .pt(insets.right)])
     }
 
+    /// `[width, height]` in points, null when there is none.
+    static func size(_ size: CGSize?) -> TypingLogValue {
+        size.map { .array([.pt($0.width), .pt($0.height)]) } ?? .null
+    }
+
     /// The hardware model (`iPhone17,1`); the simulated one in the simulator.
     static var deviceModel: String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
@@ -366,6 +371,8 @@ nonisolated struct TypingLogTouchSample: Equatable, Sendable {
     var majorRadiusTolerance: CGFloat = 0
     var force: CGFloat = 0
     var maximumPossibleForce: CGFloat = 0
+    /// Where iOS first put a touch-down that `TouchDownQueue` found the real place of.
+    var movedFrom: CGPoint?
 }
 
 extension TypingLogTouchSample {
