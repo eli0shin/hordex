@@ -35,6 +35,12 @@ final class InputModeListTouch {
     }
 }
 
+extension UIWindow {
+    /// The screen a keyboard's window is on, for its key sizes, the typing log, and which touches
+    /// iOS may have moved (`TouchDownQueue`).
+    var keyboardScreen: UIScreen { windowScene?.screen ?? screen }
+}
+
 extension KeyboardPosture {
     /// The Duo's screen as it is now. After it opens, iOS sometimes leaves the keyboard's window on
     /// the closed phone's screen (Record typing logs, iOS 27.3.1). A keyboard 600 pt wide is on the
@@ -51,7 +57,6 @@ extension KeyboardPosture {
     @MainActor static func current(in window: UIWindow?) -> KeyboardPosture? {
         guard FullKeyboardView.isFoldable else { return .phone }
         guard let window else { return nil }
-        let screen = window.windowScene?.screen ?? window.screen
-        return current(screenSize: screenSize(reported: screen.bounds.size, keyboard: window.bounds.size), isFoldable: true)
+        return current(screenSize: screenSize(reported: window.keyboardScreen.bounds.size, keyboard: window.bounds.size), isFoldable: true)
     }
 }

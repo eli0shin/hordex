@@ -1680,7 +1680,10 @@ touch-down on that pixel presses nothing until the finger's next sample, or 30 m
 (`TouchDownQueue`). Touches after it wait behind it, so taps keep their order. Taps elsewhere,
 and every tap on a keyboard no wider than its screen, press at once. The Hex key, and ✓ while you
 dictate, are views of their own, which iOS then gives no touches: the keys hand the Hex key its tap
-(not a hold or a slide), and the recording row hands ✓ its. The keys also take the open phone's
+(not a hold or a slide), and the recording row hands ✓ its. The emoji panel, which hides the keys,
+does the same for delete and the categories. Other things right of the closed screen still miss
+there: the emoji grid, recent emoji and search, a notice's Open Hordex, Two-thumb selection's
+buttons, the clipboard panel, a tap on the live words, and the dictation bar. The keys also take the open phone's
 sizes there (`KeyboardPosture.screenSize`), not the closed one's that the screen says.
 
 The simulator never kept the old screen, however the phone was opened, but with iOS's limit given a

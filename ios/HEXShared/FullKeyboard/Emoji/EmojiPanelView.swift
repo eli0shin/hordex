@@ -74,6 +74,12 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     var onKeyDown: (() -> Void)?
     var onSelectionStep: (() -> Void)?
 
+    /// Whether iOS may have moved a touch-down here from farther right (`TouchDownQueue`).
+    var mayBeMoved: ((_ point: CGPoint) -> Bool)?
+    private let touchDowns = TouchDownQueue()
+    private var followsMovedTouch = false
+    private var movedTouchIsDelete = false
+
     let library: EmojiLibrary
     let usage: EmojiUsageStore
     /// The panel's emoji bitmaps, shared with its suggestion row and the search's results,
@@ -175,6 +181,8 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         deleteKey.addTarget(self, action: #selector(deleteDown), for: .touchDown)
         deleteKey.addTarget(self, action: #selector(deleteUp), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         addSubview(deleteKey)
+
+        touchDowns.deliver = { [weak self] in self?.deliver($0) }
 
         callout.isUserInteractionEnabled = false
         addSubview(callout)
@@ -338,12 +346,78 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     /// along it.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !isHidden, isUserInteractionEnabled, alpha > 0.01, self.point(inside: point, with: event) else { return nil }
-        if tonePicker.menu == nil, point.y >= grid.frame.maxY {
+        if isInBand(point) {
+            if mayBeMoved?(point) == true { return self }
             if point.x < categoryBar.frame.minX { return lettersKey }
             if point.x >= categoryBar.frame.maxX { return deleteKey }
             return categoryBar
         }
         return super.hitTest(point, with: event)
+    }
+
+    // MARK: - Touches iOS moved (`TouchDownQueue`)
+
+    private func isInBand(_ point: CGPoint) -> Bool {
+        tonePicker.menu == nil && point.y >= grid.frame.maxY
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first, isInBand(touch.location(in: self)), mayBeMoved?(touch.location(in: self)) == true else {
+            return super.touchesBegan(touches, with: event)
+        }
+        followsMovedTouch = true
+        receive(.began, at: touch.location(in: self), time: touch.timestamp)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard followsMovedTouch, let touch = touches.first else { return super.touchesMoved(touches, with: event) }
+        receive(.moved, at: touch.location(in: self), time: touch.timestamp)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard followsMovedTouch, let touch = touches.first else { return super.touchesEnded(touches, with: event) }
+        followsMovedTouch = false
+        receive(.ended, at: touch.location(in: self), time: touch.timestamp)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard followsMovedTouch, let touch = touches.first else { return super.touchesCancelled(touches, with: event) }
+        followsMovedTouch = false
+        receive(.cancelled, at: touch.location(in: self), time: touch.timestamp)
+    }
+
+    /// A touch in the bottom band that iOS may have moved: it waits for the finger's real place,
+    /// and then delete or the categories get it there.
+    func receive(_ phase: TypingLogTouchPhase, at point: CGPoint, time: TimeInterval) {
+        touchDowns.add(
+            TouchDownQueue.Touch(phase: phase, id: 0, sample: TypingLogTouchSample(point: point, timestamp: time)),
+            mayBeMoved: mayBeMoved?(point) == true
+        )
+    }
+
+    private func deliver(_ touch: TouchDownQueue.Touch) {
+        let point = touch.sample.point
+        if touch.phase == .began { movedTouchIsDelete = point.x >= categoryBar.frame.maxX }
+        if movedTouchIsDelete {
+            switch touch.phase {
+            case .began:
+                deleteKey.isHighlighted = true
+                deleteKey.sendActions(for: .touchDown)
+            case .moved:
+                break
+            case .ended, .cancelled:
+                deleteKey.isHighlighted = false
+                deleteKey.sendActions(for: touch.phase == .ended ? .touchUpInside : .touchCancel)
+            }
+            return
+        }
+        let x = convert(point, to: categoryBar).x
+        switch touch.phase {
+        case .began: categoryBar.touchBegan(atX: x)
+        case .moved: categoryBar.touchMoved(toX: x)
+        case .ended: categoryBar.touchEnded(atX: x)
+        case .cancelled: categoryBar.touchCancelled()
+        }
     }
 
     private func applyGridLayout(height: CGFloat) {
@@ -722,6 +796,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
     }
 
     func tearDown() {
+        touchDowns.removeAll()
         deleteUp()
         tonePicker.show(nil)
         callout.show(nil, label: "")

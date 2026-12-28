@@ -34,7 +34,7 @@ final class KeyboardKeyPlaneView: UIView {
     var onHexKeyUp: ((_ onKey: Bool) -> Void)?
     private var hexKeyTouch: Int?
     /// The width of the screen the window is on; tests give their own.
-    lazy var screenWidth: () -> CGFloat? = { [weak self] in self?.window?.screen.bounds.width }
+    lazy var screenWidth: () -> CGFloat? = { [weak self] in self?.window?.keyboardScreen.bounds.width }
     let touchDowns = TouchDownQueue()
 
     private var touchIDs: [ObjectIdentifier: Int] = [:]

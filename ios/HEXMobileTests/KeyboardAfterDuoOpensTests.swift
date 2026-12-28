@@ -228,6 +228,51 @@ final class KeyboardAfterDuoOpensTests: XCTestCase {
         XCTAssertEqual(stops, 1)
     }
 
+    /// The emoji panel hides the keys. Its delete is right of the closed screen, and iOS puts the
+    /// touch-down over the categories.
+    func testTheEmojiPanelsDeleteDeletesAndItsCategoriesOpenWhereTheFingerIs() throws {
+        open(text: "abc")
+        view.openEmojiPanel()
+        let panel = try XCTUnwrap(view.emojiPanel)
+        panel.layoutIfNeeded()
+        let delete = try XCTUnwrap(panel.subviews.compactMap { $0 as? PanelKeyButton }.first { $0.accessibilityLabel == "Delete" })
+        let bar = try XCTUnwrap(panel.subviews.compactMap { $0 as? EmojiCategoryBar }.first)
+        XCTAssertGreaterThan(delete.frame.minX, 461)
+        XCTAssertGreaterThan(bar.frame.maxX, 470)
+        let selected = bar.selected
+        let down = CGPoint(x: edge, y: delete.center.y)
+        XCTAssertTrue(panel.hitTest(down, with: nil) === panel, "the panel finds out where the finger is")
+
+        panel.receive(.began, at: down, time: now)
+        XCTAssertFalse(delete.isHighlighted)
+        XCTAssertEqual(target.documentContextBeforeInput, "abc")
+        panel.receive(.moved, at: delete.center, time: now + 0.0083)
+        XCTAssertTrue(delete.isHighlighted)
+        XCTAssertEqual(target.documentContextBeforeInput, "ab")
+        panel.receive(.ended, at: delete.center, time: now + 0.08)
+        XCTAssertFalse(delete.isHighlighted)
+        XCTAssertEqual(target.documentContextBeforeInput, "ab")
+        XCTAssertEqual(bar.selected, selected)
+
+        // The last category, right of the screen too: a tap opens it, with no slide.
+        var opened: [Int] = [], scrubbed = 0
+        bar.onSelect = { opened.append($0) }
+        bar.onScrub = { _, _ in scrubbed += 1 }
+        let last = CGPoint(x: bar.frame.maxX - 4, y: bar.center.y)
+        XCTAssertGreaterThan(last.x, 461)
+        panel.receive(.began, at: down, time: now)
+        panel.receive(.moved, at: last, time: now + 0.0083)
+        panel.receive(.ended, at: last, time: now + 0.08)
+        XCTAssertEqual(opened, [bar.slot(atX: bar.bounds.maxX - 4).index])
+        XCTAssertEqual(scrubbed, 0)
+        XCTAssertEqual(target.documentContextBeforeInput, "ab")
+
+        // Elsewhere, and with the right screen, the keys and the bar take their own touches.
+        XCTAssertTrue(panel.hitTest(CGPoint(x: 300, y: bar.center.y), with: nil) === bar)
+        view.plane.screenWidth = { 669 }
+        XCTAssertTrue(panel.hitTest(down, with: nil) === bar)
+    }
+
     /// With the right screen, and after closing (a screen wider than the keyboard moves no
     /// touches), a touch-down on any pixel presses its key at once.
     func testNothingWaitsOtherwise() throws {

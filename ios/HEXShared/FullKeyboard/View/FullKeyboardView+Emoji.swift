@@ -77,6 +77,10 @@ extension FullKeyboardView {
             self?.closeEmojiPanel()
         }
         panel.onSearch = { [weak self] in self?.beginEmojiSearch() }
+        panel.mayBeMoved = { [weak self, weak panel] point in
+            guard let self, let panel else { return false }
+            return self.plane.mayBeMoved(panel.convert(point, to: self.plane))
+        }
         insertSubview(panel, belowSubview: callout)
         emojiPanel = panel
         for view in [plane, stripView, hexKey, globeButton] as [UIView] { view.isHidden = true }

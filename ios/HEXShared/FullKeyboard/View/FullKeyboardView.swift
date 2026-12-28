@@ -424,7 +424,7 @@ final class FullKeyboardView: UIView {
     private func logGeometry(to log: TypingLogger?) {
         log?.viewGeometry(
             size: bounds.size, safeArea: safeAreaInsets,
-            window: window?.bounds.size, screen: (window?.windowScene?.screen ?? window?.screen)?.bounds.size
+            window: window?.bounds.size, screen: window?.keyboardScreen.bounds.size
         )
     }
 
@@ -473,7 +473,7 @@ final class FullKeyboardView: UIView {
     /// screen's sides, from its window. The Duo's unfolded screen has regular size classes either
     /// way up, so the size classes alone can't tell its postures apart.
     private func syncPosture() {
-        guard let screen = window?.windowScene?.screen ?? window?.screen else { return }
+        guard let screen = window?.keyboardScreen else { return }
         let size = Self.isFoldable
             ? KeyboardPosture.screenSize(reported: screen.bounds.size, keyboard: bounds.size) : screen.bounds.size
         let posture = KeyboardPosture.current(screenSize: size, isFoldable: Self.isFoldable)

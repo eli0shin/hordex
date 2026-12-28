@@ -1280,6 +1280,12 @@ final class KeyboardViewController: UIInputViewController {
                 panel.usage.record(panel.library.entries[entry].emoji)
             }
         }
+        panel.mayBeMoved = { [weak panel] point in
+            guard let panel else { return false }
+            return TouchDownQueue.mayBeMoved(
+                x: point.x, keyboardWidth: panel.bounds.width, screenWidth: panel.window?.keyboardScreen.bounds.width
+            )
+        }
         panel.onDelete = { [weak self] in self?.viewModel.onDelete?() }
         panel.onDeleteRepeat = { [weak self] _ in self?.viewModel.onDelete?() }
         panel.onLetters = { [weak self] in
