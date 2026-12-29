@@ -1020,9 +1020,12 @@ app, a warm session and the Action Button each kept 59.8 s.
   (`KeyboardHiddenRecording`). The keyboard that comes back goes on with it,
   one that appeared after it included, whatever field it is in, and what was said meanwhile is
   in it. WebKit mutes the microphone of a page that is in no window, so
-  the capture page waits in a small window of its own (`moveToOwnWindow`).
-  A turn can still mute it for a moment, and WebKit brings it back by itself:
-  recordings there came out 0.2 to 0.9 s short over three turns.
+  the capture page waits in a small window of its own (`KeyboardPageWindow`).
+  Opening or closing an iPhone Duo gives the keyboard's window another scene. WebKit
+  then took the page's next move for its app going to the background and stopped
+  the microphone, so the page leaves the keyboard's view and re-enters it first.
+  In the simulator, recordings of 53 to 88 s through 3 to 8 turns came out at most
+  0.2 s short.
   A recording the app makes in a warm session never depended on the keyboard.
 - An in-keyboard dictation the keyboard is dismissed from (put away for more
   than those 3 s, or at once when the screen locks or another app comes
