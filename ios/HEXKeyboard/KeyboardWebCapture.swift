@@ -92,6 +92,7 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
 
     var onEvent: ((Event) -> Void)?
     private let webView: WKWebView
+    private let place: KeyboardPageWindow
     private var isLoaded = false
     private var startWhenLoaded = false
     private var capturing = false
@@ -125,6 +126,7 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2), configuration: configuration)
+        place = KeyboardPageWindow(page: webView)
         super.init()
         configuration.userContentController.add(WeakMessageHandler(self), name: "hex")
         webView.navigationDelegate = self
@@ -160,33 +162,14 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         webView.evaluateJavaScript("hexStart(\(label), \(builtInFallback), \(voiceIsolation))")
     }
 
-    func attach(to host: UIView) {
-        if webView.superview !== host {
-            host.addSubview(webView)
-        }
-        ownWindow = nil
-    }
+    func attach(to host: UIView) { place.attach(to: host) }
 
     func detach() {
         startWhenLoaded = false
-        webView.removeFromSuperview()
-        ownWindow = nil
+        place.detach()
     }
 
-    /// Holds the page while its keyboard is hidden: WebKit mutes the microphone of a page that is
-    /// in no window.
-    private var ownWindow: UIWindow?
-
-    func moveToOwnWindow() {
-        guard ownWindow == nil, let scene = webView.window?.windowScene else { return }
-        let window = UIWindow(windowScene: scene)
-        window.frame = webView.frame
-        window.isUserInteractionEnabled = false
-        window.backgroundColor = .clear
-        window.addSubview(webView)
-        window.isHidden = false
-        ownWindow = window
-    }
+    func moveToOwnWindow() { place.moveToOwnWindow() }
 
     func stop(discardPendingBuffer: Bool = false) {
         startWhenLoaded = false
@@ -213,8 +196,7 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "hex")
-        webView.removeFromSuperview()
-        ownWindow = nil
+        place.detach()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
