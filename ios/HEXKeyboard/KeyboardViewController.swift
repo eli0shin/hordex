@@ -6,7 +6,7 @@ import UIKit
 final class KeyboardViewController: UIInputViewController {
     private let bridge = KeyboardBridge()
     let viewModel = KeyboardViewModel()
-    private let localDictation = KeyboardLocalDictation()
+    var localDictation = KeyboardLocalDictation()
     private var pollTimer: Timer?
     private var coldStartJobID = UUID().uuidString
     private var lastURLRefreshBucket: Int = 0
@@ -65,8 +65,11 @@ final class KeyboardViewController: UIInputViewController {
     private var translationNoteWork: DispatchWorkItem?
     /// How long the note that a dictation went in as spoken stays up.
     static let translationNoteDuration: TimeInterval = 8
-    private var isShown = false
-    private var isSyncingFromBridge = false
+    private(set) var isShown = false
+    private(set) var isSyncingFromBridge = false
+    /// This keyboard's place in the order they appeared, which waking from retirement leaves as it was.
+    private(set) var appearance = 0
+    private static var lastAppearance = 0
     /// Retired while a newer Hex keyboard sits over this one in the same field (`KeyboardsOnScreen`):
     /// keeps listening and restores its surface if the newer one goes away.
     private var isRetired = false
@@ -151,6 +154,8 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        Self.lastAppearance += 1
+        appearance = Self.lastAppearance
         reportFullAccess(force: true)
         isRetired = false
         autoStartPending = true
@@ -161,6 +166,7 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
+        localDictation.keyboardReturned(in: view)
         Self.onScreen.appeared(keyboardID, in: currentDocument)
         updateBackdrop()
         beginTypingLogSession(trigger: "appear")
@@ -177,6 +183,7 @@ final class KeyboardViewController: UIInputViewController {
         view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
         fullKeyboard?.keyboardDidAppear()
         fullKeyboard?.offerModelNotice()
+        liveTyping.keyboardReturned()
         // Onboarding's practice tells Hex's keyboard on screen from another one, or iOS's
         // dictation, by these.
         bridge.recordKeyboardShown(at: Date().timeIntervalSince1970)
@@ -277,9 +284,10 @@ final class KeyboardViewController: UIInputViewController {
         barCoreHaptics?.tearDown()
         barCoreHaptics = nil
         closeBarEmojiPanel()
-        // A dictation under way finishes without the keyboard, and the next one delivers it.
+        // A recording goes on if a keyboard is back in a moment; otherwise it finishes without
+        // one, and the next one delivers it.
         liveTyping.keyboardWillHide()
-        localDictation.keyboardWillHide()
+        localDictation.keyboardWillHide(appearance: appearance)
         endTypingLogSession(reason: "disappear", settleDictation: editContext)
         pollTimer?.invalidate()
         pollTimer = nil
@@ -664,7 +672,7 @@ final class KeyboardViewController: UIInputViewController {
         launchWork.forEach { $0.cancel() }
         launchWork = []
         liveTyping.keyboardWillHide()
-        localDictation.keyboardWillHide()
+        localDictation.keyboardWillHide(appearance: appearance)
         endTypingLogSession(reason: "superseded", settleDictation: nil)
         pollTimer?.invalidate()
         pollTimer = nil
@@ -678,6 +686,8 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
+        localDictation.keyboardReturned(in: view)
+        liveTyping.keyboardReturned()
         syncFromBridge(animated: false)
         schedulePoll(force: true)
         if viewIfLoaded?.window != nil {
@@ -699,22 +709,7 @@ final class KeyboardViewController: UIInputViewController {
         logDictationEdits.onResult = { [weak self] result in
             self?.typingLog?.dictationOutcome(result)
         }
-        localDictation.corrections = {
-            let language = LanguageLearning.dictationCode(LanguageSettings().effectiveDictationLanguage)
-            return TypingJournal.sharedIfEnabled()?.dictationCorrections(language: language) ?? []
-        }
-        localDictation.currentDocument = { [weak self] in self?.currentDocument }
-        localDictation.liveText = viewModel.liveText
-        localDictation.onPhaseChange = { [weak self] in
-            guard let self, self.isShown, !self.isSyncingFromBridge else { return }
-            self.syncFromBridge(animated: true)
-        }
-        localDictation.onCaptureUnavailable = { [weak self] in
-            guard let self else { return }
-            // Lockdown Mode: the tap says why, with Open Hex, and the next one goes to Hex.
-            self.syncLocalDictationAvailability(access: self.dictationAccess(now: Date().timeIntervalSince1970))
-            self.viewModel.showDictationBlock(.webCapture)
-        }
+        connectLocalDictation()
         liveTyping.attach(viewModel.liveText)
         liveTyping.mayType = { [weak self] in self?.fullKeyboard?.engine.hasPendingSelectionDictation != true }
         viewModel.liveText.fieldTakesTyping = { [weak self] in self?.liveTyping.takesTyping ?? true }
@@ -950,7 +945,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Full Access, which dictation needs (Hex's App Group, the microphone). In the simulator
     /// a live Hex session stands in for it.
-    private func dictationAccess(now: TimeInterval) -> Bool {
+    func dictationAccess(now: TimeInterval) -> Bool {
         #if targetEnvironment(simulator)
         return hasFullAccess || bridge.snapshot().isAvailable(at: now)
         #else
@@ -970,7 +965,7 @@ final class KeyboardViewController: UIInputViewController {
         bridge.recordFullAccess(report)
     }
 
-    private func syncFromBridge(animated: Bool) {
+    func syncFromBridge(animated: Bool) {
         isSyncingFromBridge = true
         defer { isSyncingFromBridge = false }
         let now = Date().timeIntervalSince1970
@@ -1022,6 +1017,7 @@ final class KeyboardViewController: UIInputViewController {
             logDictationEdits.tick { editContext }
         }
 
+        takeOverHiddenRecording()
         localDictation.healIfStalled(now: now)
         let localSnapshot = localDictation.snapshot(now: now)
         let appSnapshot = bridge.snapshot()
@@ -1076,7 +1072,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - Delivering dictations
 
     /// The field the keyboard is in, when UIKit names it.
-    private var currentDocument: UUID? {
+    var currentDocument: UUID? {
         TypingLogTraits.documentIdentifier(of: textDocumentProxy)
     }
 
@@ -1318,7 +1314,7 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Feeds in-keyboard dictation availability and any handoff reason into `viewModel` so
     /// `viewModel.route` stays the single source of truth for every tap and hold.
-    private func syncLocalDictationAvailability(access: Bool) {
+    func syncLocalDictationAvailability(access: Bool) {
         guard KeyboardLocalDictation.isSupported else { return }
         guard access || localDictation.isActive else {
             if viewModel.onLocalDictateTap != nil { viewModel.onLocalDictateTap = nil }

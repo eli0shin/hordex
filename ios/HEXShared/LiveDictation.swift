@@ -107,6 +107,11 @@ final class LiveDictationText: ObservableObject {
         transcript = LiveTranscript()
     }
 
+    /// The field changed under the words: this dictation leaves it alone, in any keyboard.
+    func stopTyping() {
+        typesIntoField = false
+    }
+
     func update(_ next: LiveTranscript) {
         guard transcript != nil, next != transcript else { return }
         transcript = next

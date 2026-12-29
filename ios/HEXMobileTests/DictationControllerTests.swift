@@ -424,6 +424,49 @@ final class DictationControllerTests: XCTestCase {
         }
     }
 
+    /// iOS hides the keyboard and shows it again as an iPhone Duo turns. A recording the app makes
+    /// in a warm session goes on through it, and Done in the keyboard that is back ends it.
+    func testAWarmRecordingGoesOnWhileThePhoneTurns() async throws {
+        var now = 7_300.0
+        let transcriber = ControlledTranscriber()
+        let bridge = KeyboardBridge(defaults: defaults)
+        let controller = DictationController(
+            audio: FakeAudioManager(),
+            keyboardBridge: bridge,
+            transcriber: transcriber,
+            transcriberFactory: { transcriber },
+            now: { now },
+            autoPrepareOnInit: false
+        )
+        controller.prepareModel()
+        try await settle()
+        controller.selectWarmDuration(.fifteenMinutes)
+        try await settle()
+        bridge.send(.start, jobID: "turned", sentAt: now)
+        try await settle()
+        XCTAssertEqual(controller.phase, .recording)
+
+        for _ in 0..<3 {
+            now += 1
+            bridge.recordKeyboardHidden(at: now)
+            try await settle()
+            now += 1
+            bridge.recordKeyboardShown(at: now)
+            try await settle()
+            let shown = bridge.snapshot()
+            XCTAssertEqual(shown.state, .recording)
+            XCTAssertEqual(shown.jobID, "turned")
+            XCTAssertFalse(shown.isOrphanedJob(at: now), "the keyboard that is back shows it recording")
+        }
+
+        bridge.send(.stop, jobID: "turned", sentAt: now)
+        try await settle()
+        XCTAssertNotEqual(controller.phase, .recording)
+        let transcribed = await transcriber.transcribedURLs
+        XCTAssertEqual(transcribed.count, 1)
+        controller.endWarmSession()
+    }
+
     /// A keyboard's Cancel in One shot ends the handed-off recording, as in a warm session.
     func testAOneShotHandoffCancelledFromTheKeyboardStops() async throws {
         let now = 7_500.0

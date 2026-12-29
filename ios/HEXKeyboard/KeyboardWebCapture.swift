@@ -164,11 +164,28 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         if webView.superview !== host {
             host.addSubview(webView)
         }
+        ownWindow = nil
     }
 
     func detach() {
         startWhenLoaded = false
         webView.removeFromSuperview()
+        ownWindow = nil
+    }
+
+    /// Holds the page while its keyboard is hidden: WebKit mutes the microphone of a page that is
+    /// in no window.
+    private var ownWindow: UIWindow?
+
+    func moveToOwnWindow() {
+        guard ownWindow == nil, let scene = webView.window?.windowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.frame = webView.frame
+        window.isUserInteractionEnabled = false
+        window.backgroundColor = .clear
+        window.addSubview(webView)
+        window.isHidden = false
+        ownWindow = window
     }
 
     func stop(discardPendingBuffer: Bool = false) {
@@ -197,6 +214,7 @@ final class KeyboardWebCapture: NSObject, WKNavigationDelegate, WKUIDelegate, WK
         webView.uiDelegate = nil
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "hex")
         webView.removeFromSuperview()
+        ownWindow = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
