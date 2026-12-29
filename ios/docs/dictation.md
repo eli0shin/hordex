@@ -341,6 +341,7 @@ them, in one step. ✕, a failure or nothing heard take them out. The keyboard h
 mid-dictation takes them out where the app still takes edits; one gone to the background
 doesn't, so they are noted (`LiveDictationSettings.leftover`) and the held text, inserted by
 itself or with Paste dictation, replaces them where the field still ends with them.
+A keyboard back in a moment (the iPhone turned) types them again and goes on.
 Once the field changes under it (a key, a cursor move, a selection, or an app that
 reports no text), it stops and leaves its words, and the text goes in at the cursor as
 without it. One change is a send instead: the app emptying the field while it ends with
@@ -1012,9 +1013,21 @@ app, a warm session and the Action Button each kept 59.8 s.
   after Hex wrote it (`KeyboardSnapshot.messageAt`), not for as long as it
   stays in the App Group; meanwhile both keyboards dictate in the keyboard, and
   after it a warm session's next start is Hex's Try again.
-- An in-keyboard dictation the keyboard is dismissed from (the screen locks,
-  or another app comes forward) stops its capture at once, keeps what was
-  said, and finishes without the keyboard; its text is held in the App Group
+- An in-keyboard recording goes on while the iPhone turns, opens or closes. iOS
+  may hide the keyboard for that (0.5 to 2.4 s in the iPhone Duo simulator) and
+  bring it back, or bring a new one, and tells the keyboard nothing that sets
+  this apart from being put away. So a hidden keyboard's recording waits 3 s
+  (`KeyboardHiddenRecording`). The keyboard that comes back goes on with it,
+  one that appeared after it included, whatever field it is in, and what was said meanwhile is
+  in it. WebKit mutes the microphone of a page that is in no window, so
+  the capture page waits in a small window of its own (`moveToOwnWindow`).
+  A turn can still mute it for a moment, and WebKit brings it back by itself:
+  recordings there came out 0.2 to 0.9 s short over three turns.
+  A recording the app makes in a warm session never depended on the keyboard.
+- An in-keyboard dictation the keyboard is dismissed from (put away for more
+  than those 3 s, or at once when the screen locks or another app comes
+  forward) stops its capture, keeps what was said until the keyboard hid,
+  and finishes without the keyboard; its text is held in the App Group
   (`keyboard.heldDictation`), goes into the same field if the keyboard
   comes back there within 30 s, and is offered as Paste dictation
   anywhere else or later. A capture that goes quiet for 6 s finishes with

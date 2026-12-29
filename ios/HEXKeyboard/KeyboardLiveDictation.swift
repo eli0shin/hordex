@@ -11,7 +11,7 @@ import Speech
 /// within `firstWordsPatience`) the keyboard records and inserts exactly as without it.
 @MainActor
 final class KeyboardLiveDictation {
-    private let text: LiveDictationText
+    private var text: LiveDictationText
     private let sampleRate: Double
     private var source: LiveTranscriptSource?
     /// Audio from before the source exists (the language's lookup), replayed into it.
@@ -78,6 +78,17 @@ final class KeyboardLiveDictation {
         if Double(heldBytes / 2) / sampleRate > Self.maximumHeldSeconds {
             giveUp("no recogniser after \(Int(Self.maximumHeldSeconds)) s of audio")
         }
+    }
+
+    /// Another keyboard took the recording over: its words so far, and the next, show there.
+    func show(in next: LiveDictationText) {
+        guard next !== text else { return }
+        let last = text
+        text = next
+        guard let words = last.transcript else { return }
+        next.begin(showsPreview: last.showsPreview, typesIntoField: last.typesIntoField)
+        next.update(words)
+        last.end()
     }
 
     /// The capture stopped: the recogniser goes now, its words stay until the dictation is in.

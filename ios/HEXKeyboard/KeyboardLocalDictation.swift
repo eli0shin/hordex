@@ -104,6 +104,7 @@ final class KeyboardLocalDictation {
         var resources: CaptureResources
         var loudness: Float = -62
         var stopRequested = false
+        var hidden = KeyboardHiddenRecording()
     }
 
     @MainActor
@@ -242,6 +243,28 @@ final class KeyboardLocalDictation {
     private static var releaseGeneration = 0
     private static let warmDucking = KeyboardWarmDucking()
     private var keyboardHiding = false
+    /// The dictation recording with its keyboard hidden, kept alive here until a keyboard is back
+    /// or it ends: iOS may free the keyboard it belonged to and show a new one.
+    private static var hiddenRecording: KeyboardLocalDictation?
+    /// Another keyboard went on with this recording: the one it belonged to needs a new dictation.
+    var onTakenOver: (() -> Void)?
+    /// The keyboard's app is in the background, or the screen locked.
+    private static var appInBackground = false
+    private static let hostObservers: [NSObjectProtocol] = [
+        NotificationCenter.default.addObserver(forName: .NSExtensionHostDidEnterBackground, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                appInBackground = true
+                hiddenRecording?.endHiddenRecording()
+            }
+        },
+        NotificationCenter.default.addObserver(forName: .NSExtensionHostWillEnterForeground, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { appInBackground = false }
+        },
+    ]
+
+    init() {
+        _ = Self.hostObservers
+    }
     private static let audioSessionQueue = KeyboardWarmDucking.audioSessionQueue
 
     func syncWarmDucking(snapshot: KeyboardSnapshot, eligible: Bool, now: TimeInterval) {
@@ -776,11 +799,11 @@ final class KeyboardLocalDictation {
                 switch state.resources {
                 case .awaitingFirstAudio(var sink, let timeline):
                     log.write("\(timeline.firstBuffer(at: now)) \(KeyboardProbeLog.memory())")
-                    sink.append(data)
+                    if let chunk = state.hidden.hear(data) { sink.append(chunk) }
                     state.resources = .streaming(sink: sink, audioStartedAt: now)
                     stopAfterFirstChunk = state.stopRequested
                 case .streaming(var sink, let audioStartedAt):
-                    sink.append(data)
+                    if let chunk = state.hidden.hear(data) { sink.append(chunk) }
                     state.resources = .streaming(sink: sink, audioStartedAt: audioStartedAt)
                 case .awaitingAudioSession, .awaitingPage:
                     break
@@ -804,6 +827,9 @@ final class KeyboardLocalDictation {
                 }
             }
         case .stopped:
+            // Done was tapped just before the keyboard hid: all of it was said before Done, and
+            // the next keyboard delivers it.
+            if resumeHiddenRecording() { session.job?.interrupted = true }
             finishRecording(jobID: jobID)
         case .failed(let message):
             guard isCapturing(jobID) else { return }
@@ -813,6 +839,10 @@ final class KeyboardLocalDictation {
                 detail: "Web capture: \(message)"
             )
         case .processTerminated:
+            if case .active(let state) = session, state.job.id == jobID, state.hidden.hiddenAt != nil {
+                KeyboardProbeLog.shared.write("capture process ended while the keyboard was hidden")
+                endHiddenRecording()
+            }
             // The next start needs a new web view; this one leaves the keyboard's view too,
             // instead of staying behind with its page.
             dropEndedCapture()
@@ -941,12 +971,89 @@ final class KeyboardLocalDictation {
         return restartedAt
     }
 
-    /// The keyboard is going away mid-dictation (dismissed, or another app came forward).
-    /// A touch still deciding is dropped; a recording stops and keeps what was said, without
-    /// waiting for the page (WebKit may not answer once the keyboard is gone); and the job's
-    /// text is held for the next keyboard instead of being lost with this one.
-    func keyboardWillHide() {
+    /// The keyboard is going away mid-dictation: put away, or for a moment as the phone turns.
+    /// A recording waits for a keyboard to come back (`KeyboardHiddenRecording`); anything else
+    /// ends here (`endForHiding`). `appearance` is the keyboard's place in the order they appeared.
+    func keyboardWillHide(appearance: Int) {
         endWarmDucking()
+        guard case .active(var state) = session, !state.stopRequested else {
+            endForHiding()
+            return
+        }
+        let hiddenAt = Date().timeIntervalSince1970
+        switch state.hidden.hide(at: hiddenAt, appearance: appearance, appInBackground: Self.appInBackground) {
+        case .waits: break
+        case .alreadyHidden: return
+        case .ends:
+            endForHiding()
+            return
+        }
+        setSession(.active(state))
+        if Self.hiddenRecording !== self { Self.hiddenRecording?.endHiddenRecording() }
+        Self.hiddenRecording = self
+        capture?.moveToOwnWindow()
+        KeyboardProbeLog.shared.write("keyboard hidden while recording: waiting \(Int(KeyboardHiddenRecording.comesBackWithin)) s for it to come back")
+        DispatchQueue.main.asyncAfter(deadline: .now() + KeyboardHiddenRecording.comesBackWithin) { [weak self] in
+            guard let self, case .active(let state) = self.session, state.hidden.hiddenAt == hiddenAt else { return }
+            self.endHiddenRecording()
+        }
+    }
+
+    /// The keyboard is back, in `host`: the same recording goes on with what was said meanwhile.
+    func keyboardReturned(in host: UIView) {
+        Self.appInBackground = false
+        resumeHiddenRecording()
+        capture?.attach(to: host)
+    }
+
+    /// The live words go on in the keyboard that took the recording over.
+    func showLiveWords(in text: LiveDictationText) {
+        guard case .active(let state) = session else { return }
+        switch state.resources {
+        case .awaitingFirstAudio(let sink, _), .streaming(let sink, _): sink.live?.show(in: text)
+        case .awaitingAudioSession, .awaitingPage: break
+        }
+    }
+
+    /// The recording of a keyboard iOS hid and replaced with the one asking, which goes on with it.
+    static func takeHiddenRecording(appearance: Int) -> KeyboardLocalDictation? {
+        guard let left = hiddenRecording, case .active(let state) = left.session,
+              state.hidden.mayGoOn(in: appearance) else { return nil }
+        hiddenRecording = nil
+        left.onTakenOver?()
+        return left
+    }
+
+    /// Whether a hidden recording was under way: its audio since then joins it.
+    @discardableResult
+    private func resumeHiddenRecording() -> Bool {
+        guard case .active(var state) = session, let hiddenAt = state.hidden.hiddenAt,
+              let heard = state.hidden.comeBack() else { return false }
+        if Self.hiddenRecording === self { Self.hiddenRecording = nil }
+        let now = Date().timeIntervalSince1970
+        if case .streaming(var sink, let startedAt) = state.resources {
+            heard.forEach { sink.append($0) }
+            state.resources = .streaming(sink: sink, audioStartedAt: startedAt)
+        }
+        // Its quiet counts from here, as nothing watched it while hidden (`healIfStalled`).
+        state.watch.heardAudio(at: now)
+        setSession(.active(state))
+        KeyboardProbeLog.shared.write("keyboard back after \(String(format: "%.1f", now - hiddenAt)) s: the same dictation goes on, \(heard.count) chunks heard meanwhile")
+        return true
+    }
+
+    /// No keyboard came back: the recording ends where the keyboard hid.
+    private func endHiddenRecording() {
+        if Self.hiddenRecording === self { Self.hiddenRecording = nil }
+        guard case .active(let state) = session, state.hidden.hiddenAt != nil else { return }
+        endForHiding()
+    }
+
+    /// The keyboard was put away, or its app left. A touch still deciding is dropped; a recording
+    /// stops and keeps what was said, without waiting for the page (WebKit may not answer once
+    /// the keyboard is gone); and the job's text is held for the next keyboard instead of being
+    /// lost with this one.
+    private func endForHiding() {
         keyboardHiding = true
         switch session {
         case .armed:
@@ -1120,7 +1227,7 @@ final class KeyboardLocalDictation {
         // whether there were any before the sink drops them (`ShowWhatGoesInSettings`).
         job.previewShown = liveText.map { $0.showsPreview && $0.transcript != nil } ?? false
         let file = sink.pcmFile
-        let seconds = Date().timeIntervalSince1970 - startedAt
+        let seconds = state.hidden.length(from: startedAt, to: Date().timeIntervalSince1970)
         let frames: AVAudioFramePosition
         do {
             frames = try file.finish()

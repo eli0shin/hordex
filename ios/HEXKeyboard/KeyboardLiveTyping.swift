@@ -14,6 +14,7 @@ final class KeyboardLiveTyping {
     /// The dictation being followed (`LiveDictationText.dictation`), typed into or declined.
     private var dictation = 0
     private var subscription: AnyCancellable?
+    private weak var text: LiveDictationText?
     /// False while the full keyboard waits to put a two-thumb Dictate's words over its range.
     var mayType: () -> Bool = { true }
 
@@ -46,6 +47,7 @@ final class KeyboardLiveTyping {
     }
 
     func attach(_ text: LiveDictationText) {
+        self.text = text
         subscription = text.$transcript.sink { [weak self, weak text] transcript in
             guard let self, let text else { return }
             self.follow(transcript, in: text)
@@ -62,7 +64,9 @@ final class KeyboardLiveTyping {
             guard text.typesIntoField, dictation != text.dictation, !transcript.isEmpty else { return }
             dictation = text.dictation
             guard mayType() else { return }
-            guard let started = LiveFieldTyping(target: target) else {
+            // A new dictation leaves none behind (`KeyboardLiveDictation.start`): any words left are
+            // this one's, from before the keyboard hid.
+            guard let started = resumeLeftover() ?? LiveFieldTyping(target: target) else {
                 KeyboardProbeLog.shared.write("live: not typing in this field")
                 return
             }
@@ -156,7 +160,10 @@ final class KeyboardLiveTyping {
         } else {
             nil
         }
+        let fieldChanged = typing?.stopped == true
         let removed = cancelAndReportRemoved()
+        // A keyboard back in a moment doesn't type them a second time.
+        if fieldChanged || (!removed && target.documentContextBeforeInput != nil) { text?.stopTyping() }
         guard let candidate else { return }
         // Only record `leftover` when the host could not take `deleteBackward()` as it went
         // to the background (either `takeBack()` failed or the proxy still ends with `candidate`).
@@ -173,6 +180,11 @@ final class KeyboardLiveTyping {
         } else if LiveDictationSettings().leftover != nil {
             LiveDictationSettings().leftover = nil
         }
+    }
+
+    /// The keyboard is back: a dictation still under way types its words again from here.
+    func keyboardReturned() {
+        if typing == nil { dictation = 0 }
     }
 
     /// Cancelled, failed, nothing heard, or the keyboard hiding: the live words come out.
