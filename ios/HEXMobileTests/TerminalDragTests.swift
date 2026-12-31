@@ -120,9 +120,9 @@ final class TerminalDragTests: XCTestCase {
         XCTAssertEqual(target.sent, [
             "1;4821;3;0;0;0;0",
             "1;4821;3;-120;-166;0;0",
-            "1;4821;3;-120;-166;212;4",
-            "1;4821;2;-120;-166;212;4",
-            "1;4821;0;-120;-166;212;4",
+            "1;4821;3;-120;-166;212;0",
+            "1;4821;2;-120;-166;212;0",
+            "1;4821;0;-120;-166;212;0",
         ])
         XCTAssertNil(engine.selectionPresentation, "the terminal shows the selection, not the strip")
         XCTAssertEqual(target.text, "")
@@ -133,6 +133,41 @@ final class TerminalDragTests: XCTestCase {
         engine.touchBegan(id: 2, at: CGPoint(x: space.x + 90, y: letterA.y))
         move(1, from: space, dx: -10, dy: 0)
         XCTAssertEqual(target.sent.last, "1;4821;3;-100;0;0;0")
+    }
+
+    /// Either thumb swinging sideways also goes 24 pt down and back up, as on the space bar alone.
+    func testAThumbsArcStaysOnItsLine() {
+        holdSpace()
+        engine.touchBegan(id: 2, at: letterA)
+        for (id, from) in [(1, space), (2, letterA)] {
+            for swing in 0..<4 {
+                for step in 1...60 {
+                    let along = CGFloat(swing.isMultiple(of: 2) ? step : 60 - step)
+                    move(id, from: from, dx: along, dy: 0.4 * along)
+                }
+            }
+        }
+        for message in target.sent {
+            let fields = message.split(separator: ";").compactMap { Int($0) }
+            XCTAssertLessThan(abs(fields[4]), 50, "the start: \(message)")
+            XCTAssertLessThan(abs(fields[6]), 50, "the end: \(message)")
+        }
+    }
+
+    func testEitherThumbGoesUpAndBackDownHoweverSlowly() {
+        holdSpace()
+        engine.touchBegan(id: 2, at: letterA)
+        for (id, from, field) in [(1, space, 6), (2, letterA, 4)] {
+            let slow = (1...180).map { step in
+                CGPoint(x: (Double(step) * 0.5).rounded() / 3, y: -(Double(step) * 0.8).rounded() / 3)
+            }
+            for finger in slow { move(id, from: from, dx: finger.x, dy: finger.y) }
+            func upOrDown() -> Int { target.sent.last!.split(separator: ";").compactMap { Int($0) }[field] }
+            XCTAssertEqual(upOrDown(), -480, "up 48 pt")
+            for finger in slow.dropLast().reversed() { move(id, from: from, dx: finger.x, dy: finger.y) }
+            move(id, from: from, dx: 0, dy: 0)
+            XCTAssertEqual(upOrDown(), 0, "and back")
+        }
     }
 
     func testAThumbThatComesBackTakesItsEndAgain() {

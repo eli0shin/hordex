@@ -10,6 +10,12 @@ struct TerminalDrag {
         /// Nil until a second thumb lands and it's known which is further left.
         var end: End?
         var path: [TrackpadCursor.Sample]
+        var heading: TrackpadCursor.Heading
+
+        init(at point: CGPoint, time: TimeInterval) {
+            path = [TrackpadCursor.Sample(time: time, point: point)]
+            heading = TrackpadCursor.Heading(at: point)
+        }
     }
 
     var thumbs: [Int: Thumb] = [:]
@@ -65,7 +71,7 @@ extension FullKeyboardEngine {
     func landTerminalThumb(id: Int, at point: CGPoint) -> Bool {
         guard var drag = trackpadSelectionState.terminalDrag else { return false }
         guard drag.thumbs.count < 2 else { return true }
-        var thumb = TerminalDrag.Thumb(path: [TrackpadCursor.Sample(time: clock(), point: point)])
+        var thumb = TerminalDrag.Thumb(at: point, time: clock())
         if let (otherID, other) = drag.thumbs.first {
             if let taken = other.end {
                 thumb.end = taken == .start ? .end : .start
@@ -86,14 +92,17 @@ extension FullKeyboardEngine {
         return true
     }
 
-    /// Moves a thumb's end as far as the trackpad moves the cursor. `sendTerminalDrag` tells Horde.
+    /// Moves a thumb's end as far as the trackpad moves the cursor, and to another line only as the
+    /// trackpad does. `sendTerminalDrag` tells Horde.
     func moveTerminalThumb(id: Int, to point: CGPoint, time: TimeInterval?) -> Bool {
         guard var drag = trackpadSelectionState.terminalDrag else { return false }
         guard var thumb = drag.thumbs[id], let last = thumb.path.last else { return true }
         let sample = TrackpadCursor.Sample(time: time ?? clock(), point: point)
         thumb.path = sample.time > last.time ? thumb.path.suffix(7) + [sample] : [sample]
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: thumb.path))
-        let dx = (point.x - last.point.x) * gain, dy = (point.y - last.point.y) * gain
+        thumb.heading.move(to: point)
+        let dx = (point.x - last.point.x) * gain
+        let dy = thumb.heading.isVertical ? (point.y - last.point.y) * gain : 0
         switch thumb.end {
         case .start:
             drag.moved.start.dx += dx
