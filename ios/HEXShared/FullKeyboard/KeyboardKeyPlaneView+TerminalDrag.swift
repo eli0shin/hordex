@@ -33,6 +33,9 @@ extension KeyboardKeyPlaneView {
             cancelAccentTimer(for: first)
             stopDeleteRepeat()
             armTrackpadHold(for: id)
+        } else if accentHoldWork[first] == nil {
+            // It slid too far for the trackpad by the time its hold was up.
+            armTrackpadHold(for: first)
         }
         return true
     }

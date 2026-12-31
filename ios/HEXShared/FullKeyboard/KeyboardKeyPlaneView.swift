@@ -36,7 +36,7 @@ final class KeyboardKeyPlaneView: UIView {
     /// Hold delete and slide left to delete word by word (`DeleteWordSwipe`).
     private(set) var deleteSwipe: DeleteWordSwipe?
     /// Each held key's pending hold: a letter's accents, or the space bar's trackpad.
-    private var accentHoldWork: [Int: DispatchWorkItem] = [:]
+    private(set) var accentHoldWork: [Int: DispatchWorkItem] = [:]
     var heldBack: HeldBackKey?
     /// Function keys just tapped, still drawn shaded (`functionLinger`).
     private var lingeringFunctionKinds: Set<KeyKind> = []

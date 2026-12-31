@@ -61,8 +61,10 @@ extension FullKeyboardEngine {
 
     /// A thumb landed: the second one settles which has which end, and one that comes back takes
     /// the end it left.
-    func landTerminalThumb(id: Int, at point: CGPoint) {
-        guard var drag = trackpadSelectionState.terminalDrag, drag.thumbs.count < 2 else { return }
+    @discardableResult
+    func landTerminalThumb(id: Int, at point: CGPoint) -> Bool {
+        guard var drag = trackpadSelectionState.terminalDrag else { return false }
+        guard drag.thumbs.count < 2 else { return true }
         var thumb = TerminalDrag.Thumb(path: [TrackpadCursor.Sample(time: clock(), point: point)])
         if let (otherID, other) = drag.thumbs.first {
             if let taken = other.end {
@@ -81,6 +83,7 @@ extension FullKeyboardEngine {
         trackpadSelectionState.terminalDrag = drag
         sendTerminalDrag()
         onChange?()
+        return true
     }
 
     /// Moves a thumb's end as far as the trackpad moves the cursor. `sendTerminalDrag` tells Horde.

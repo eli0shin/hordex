@@ -281,6 +281,23 @@ final class TerminalDragTests: XCTestCase {
         XCTAssertEqual(target.sent.last, "1;4821;3;30;0;0;0")
     }
 
+    func testASecondThumbStartsTheDragThoughTheSpaceBarsSlidPastItsHold() {
+        let slid = CGPoint(x: space.x + 12, y: space.y)
+        began(1, at: space)
+        plane.moved(id: 1, sample: sample(slid))
+        plane.cancelAccentTimer(for: 1)
+        plane.spaceHeld(id: 1)
+        XCTAssertFalse(engine.isTerminalDragActive)
+        began(2, at: letterA)
+        let waited = expectation(description: "the hold is up")
+        DispatchQueue.main.asyncAfter(deadline: .now() + FullKeyboardEngine.trackpadHoldDelay + 0.1) { waited.fulfill() }
+        wait(for: [waited], timeout: 5)
+        XCTAssertTrue(engine.isTerminalDragActive)
+        ended(1, at: slid)
+        ended(2, at: letterA)
+        XCTAssertEqual(target.text, "")
+    }
+
     func testAThumbThatLiftsEarlyTypesBothInOrder() {
         for liftsFirst in [1, 2] {
             began(1, at: letterA)

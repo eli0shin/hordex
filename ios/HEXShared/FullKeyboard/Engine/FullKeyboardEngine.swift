@@ -626,10 +626,7 @@ final class FullKeyboardEngine {
             dismissTrackpadSelectionIfNeeded()
             return
         }
-        if isTerminalDragActive {
-            landTerminalThumb(id: id, at: point)
-            return
-        }
+        if landTerminalThumb(id: id, at: point) { return }
         if isSelectionActive { return }
         if isTrackpadActive {
             beginTwoThumbSelectionIfEnabled(with: id, at: point)
