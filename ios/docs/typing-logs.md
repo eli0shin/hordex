@@ -249,6 +249,10 @@ Taps that aren't text: `action`:
   `replaced` (the range was deleted and the words go in there) or `inserted` (the field
   changed, with a `reason`: `field`, `text` or `context`, and the words go in at the
   cursor);
+- `terminal_drag_start` (`id`, the second finger) and `terminal_drag_end` (`selection_gone`: the
+  terminal's selection went before the thumbs lifted): two thumbs moved a selection in Horde's
+  terminal. The messages to Horde aren't logged. Text selected in Horde's terminal gives the field
+  another `textContentType` but starts no new session;
 - `selection_cancel` (`id`: the system took a finger away, nothing changed);
 - `language_swipe` (`id`, `step`: 1 the next language, -1 the one before) and
   `keyboard_language` (`language`: the layout it switched to), with two or more

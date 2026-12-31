@@ -380,6 +380,7 @@ final class KeyboardViewController: UIInputViewController {
         updateKeyboardTraits()
         followTypingLogField()
         fullKeyboard?.textDidChange()
+        if fullKeyboard?.engine.target.showsTerminalDrag == true { return }
         liveTyping.checkSent()
         observeDictationEdits(fromKeys: false)
         noteHostTextChange()

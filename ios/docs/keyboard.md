@@ -75,8 +75,9 @@ has the way to Apple's keyboard (Code from Messages, Passwords), with Settings â
 bar on, and on a floating iPad keyboard, whose Hex key is in it.
 
 Pi's prompt in Horde has no bar either, though words are corrected in it, so moving between it
-and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`). Horde names the field with the `textContentType` `com.eli0shin.horde.prompt`, and for a
-`/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
+and a shell never changes the keyboard (`FullKeyboardEngine+PiPrompt`). Horde names the field with the
+`textContentType` `com.eli0shin.horde.prompt`, or `com.eli0shin.horde.prompt.selection` while text is
+selected in the terminal, and for a `/command` or an `@file` it also turns autocorrection off. Code stays as typed there: a word
 joined to a mark prose doesn't join to one ("$path", "foo(bar"), camelCase, and names autocorrect reads as
 slips ("npm", "tmux"; `codeWords`). Where the prompt has the bar, a correction of code is offered
 there but not highlighted, and tapping the code as typed teaches nothing. Everywhere else those are
@@ -1744,7 +1745,21 @@ Full Access hint, the line that says why with Open Hordex, or before iOS 26 open
 the text left in place. An empty range ends like a normal
 trackpad lift. Delete and Cut ask the host to delete once per Character: in a script whose
 host removes one code point per call (some Devanagari and Thai clusters), the last code
-points of a cluster can stay behind. The dictation bar's space bar is the same trackpad along the line (the same still hold or a 10 pt slide, a
+points of a cluster can stay behind.
+
+With text selected in [Horde](https://github.com/eli0shin/horde)'s terminal, the same two thumbs move
+the ends of that selection instead (`FullKeyboardEngine+TerminalDrag`). Horde shows it, so there is no
+strip and no actions, and one thumb alone does nothing: a cursor move would clear the selection. The
+two apps talk by the field's `textContentType` and short messages Hordex types, which Horde catches:
+[Horde's `docs/hordex-protocol.md`](https://github.com/eli0shin/horde/blob/main/docs/hordex-protocol.md)
+describes both. `HEXMobileTests/Fixtures/hordex-protocol-v1.json` is the same file in both repositories
+and never changes after release; a new format gets a new version and its own file. While text is
+selected there, a key pressed together with the space bar waits for the space bar's hold: both type in
+order if either thumb lifts sooner, and neither types if both stay down. A thumb that comes back takes
+the end it left. iOS adds the messages to its own copy of the field's text until Horde corrects it, so
+the keyboard ignores what the field reports until then.
+
+The dictation bar's space bar is the same trackpad along the line (the same still hold or a 10 pt slide, a
 character per 7.5 pt, the keys' glyphs blanking, a selection tick per step; TestFlight
 build 56 asked for it), and a tap still types a space.
 

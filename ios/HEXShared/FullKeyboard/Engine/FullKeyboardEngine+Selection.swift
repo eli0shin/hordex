@@ -12,8 +12,8 @@ extension FullKeyboardEngine {
         trackpadSelectionState.enabled && trackpadSelectionState.session == nil && isTrackpadActive
     }
 
-    /// A selection is being made or its actions show.
-    var isSelectionActive: Bool { trackpadSelectionState.session != nil }
+    /// A selection is being made or its actions show, or Horde's is being moved.
+    var isSelectionActive: Bool { trackpadSelectionState.session != nil || isTerminalDragActive }
 
     /// Both thumbs lifted with a range: the strip shows the actions.
     var selectionActionsShown: Bool { trackpadSelectionState.session?.phase == .actions }

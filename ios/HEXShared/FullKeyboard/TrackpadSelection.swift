@@ -11,6 +11,10 @@ struct TrackpadSelectionState {
     var onHaptic: ((TrackpadHapticEvent) -> Void)?
     var onMovementKeepWarm: ((TimeInterval) -> Void)?
     var session: TrackpadSelectionSession?
+    /// Thumbs moving a selection of Horde's instead (`TerminalDrag`).
+    var terminalDrag: TerminalDrag?
+    /// Random at first, so a drag's number isn't one from before the keyboard was loaded again.
+    var nextTerminalDrag = Int.random(in: 0..<10_000)
     /// A Dictate waiting for its dictation's words: the selection they will replace.
     var pendingDictation: PendingSelectionDictation?
 }

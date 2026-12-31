@@ -640,6 +640,7 @@ final class FullKeyboardView: UIView {
     /// The field or its contents changed outside these keys.
     func textDidChange() {
         applyAppearance()
+        if engine.target.showsTerminalDrag { return }
         // While you search emoji the keys still type the query, whatever the host changed.
         if routedTarget.isSearching {
             refreshReturnKey()
@@ -1103,11 +1104,11 @@ final class FullKeyboardView: UIView {
     }
 
     private func engineChanged() {
-        if !engine.isTrackpadActive {
+        if !engine.isTrackpadActive, !engine.isTerminalDragActive {
             trackpadHaptics.tearDown()
         }
         // A new selection replaces any Dictate still waiting on its words.
-        if engine.isSelectionActive { engine.clearPendingSelectionDictation() }
+        if engine.trackpadSelectionState.session != nil { engine.clearPendingSelectionDictation() }
         plane.invalidateChanges()
         updateCallout()
         refreshStrip()

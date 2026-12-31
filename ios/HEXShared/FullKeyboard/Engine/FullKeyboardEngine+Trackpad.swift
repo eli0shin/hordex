@@ -25,6 +25,10 @@ extension FullKeyboardEngine {
             onHoldSpaceDictate?()
             return
         }
+        if takesTerminalDrag {
+            beginTerminalDrag([(id, touch.point)])
+            return
+        }
         startTrackpad(&touch, id: id, hold: true, time: nil)
     }
 

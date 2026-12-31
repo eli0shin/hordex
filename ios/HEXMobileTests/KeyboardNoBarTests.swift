@@ -86,7 +86,7 @@ final class KeyboardNoBarTests: XCTestCase {
         let shell = view.preferredHeight
         let keys = view.engine.layout.keys
         view.onPreferredHeightChange = { XCTFail("the height is asked for again") }
-        for (type, autocorrection) in [(prompt, .yes), (prompt, .default), (prompt, .no), (nil, .no)] as [(UITextContentType?, UITextAutocorrectionType)] {
+        for (type, autocorrection) in [(prompt, .yes), (prompt, .default), (prompt, .no), (promptSelection, .yes), (shellSelection, .no), (nil, .no)] as [(UITextContentType?, UITextAutocorrectionType)] {
             target.textContentType = type
             target.autocorrectionType = autocorrection
             view.textDidChange()
@@ -102,6 +102,8 @@ final class KeyboardNoBarTests: XCTestCase {
     }
 
     private let prompt = UITextContentType(rawValue: "com.eli0shin.horde.prompt")
+    private let promptSelection = UITextContentType(rawValue: "com.eli0shin.horde.prompt.selection")
+    private let shellSelection = UITextContentType(rawValue: "com.eli0shin.horde.selection")
 
     /// Types `text` on the keys of a field ("<" is delete), with words learned kept to the test;
     /// `then` sees the engine after it.

@@ -626,6 +626,10 @@ final class FullKeyboardEngine {
             dismissTrackpadSelectionIfNeeded()
             return
         }
+        if isTerminalDragActive {
+            landTerminalThumb(id: id, at: point)
+            return
+        }
         if isSelectionActive { return }
         if isTrackpadActive {
             beginTwoThumbSelectionIfEnabled(with: id, at: point)
@@ -777,6 +781,7 @@ final class FullKeyboardEngine {
 
     /// `time` is the touch's own (`UITouch.timestamp`), else now.
     func touchMoved(id: Int, to point: CGPoint, time: TimeInterval? = nil) {
+        if moveTerminalThumb(id: id, to: point, time: time) { return }
         if moveTwoThumbSelection(id: id, to: point, time: time) { return }
         guard var touch = touches[id] else { return }
         touch.point = point
@@ -887,6 +892,7 @@ final class FullKeyboardEngine {
     }
 
     func touchEnded(id: Int, at point: CGPoint) {
+        if liftTerminalThumb(id: id) { return }
         if endTwoThumbSelection(id: id, at: point) { return }
         guard var touch = touches.removeValue(forKey: id) else { return }
         touchOrder.removeAll { $0 == id }
@@ -995,6 +1001,7 @@ final class FullKeyboardEngine {
     }
 
     func touchCancelled(id: Int) {
+        if liftTerminalThumb(id: id) { return }
         if cancelTwoThumbSelection(id: id) { return }
         if activeAccentTouchID == id {
             activeAccentMenu = nil

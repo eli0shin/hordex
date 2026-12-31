@@ -70,7 +70,7 @@ nonisolated struct TypingLogTraits: Equatable, Sendable {
     var signature: String {
         [
             keyboardType, returnKeyType, autocapitalization, autocorrection, spellChecking, smartQuotes,
-            smartDashes, smartInsertDelete, inlinePrediction, keyboardAppearance, textContentType ?? "",
+            smartDashes, smartInsertDelete, inlinePrediction, keyboardAppearance, HordeField.withoutSelection(textContentType) ?? "",
             isSecure ? "secure" : "", enablesReturnKeyAutomatically ? "auto-return" : "", document ?? "",
         ].joined(separator: "|")
     }

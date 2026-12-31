@@ -5,7 +5,7 @@ import UIKit
 /// and delete right after a correction takes it back.
 extension KeyboardTextTarget {
     /// Horde names the field; for a `/command` or an `@file` it also turns autocorrection off.
-    var isPiPrompt: Bool { textContentType?.rawValue == "com.eli0shin.horde.prompt" }
+    var isPiPrompt: Bool { hordeField?.isPrompt == true }
 }
 
 @MainActor

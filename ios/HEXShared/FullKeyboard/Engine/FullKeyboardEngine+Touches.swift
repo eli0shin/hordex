@@ -10,7 +10,8 @@ extension FullKeyboardEngine {
     }
 
     func cancelAllTouches() {
-        let hadTouches = !touches.isEmpty || activeAccentMenu != nil || isSwiping || trackpadSelectionState.session != nil
+        let hadTouches = !touches.isEmpty || activeAccentMenu != nil || isSwiping || isSelectionActive
+        dropTerminalDrag()
         trackpadSelectionState.session = nil
         touches.removeAll()
         touchOrder.removeAll()
