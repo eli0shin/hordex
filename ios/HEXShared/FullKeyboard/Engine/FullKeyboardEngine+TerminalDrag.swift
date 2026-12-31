@@ -11,6 +11,9 @@ struct TerminalDrag {
         var end: End?
         var path: [TrackpadCursor.Sample]
         var heading: TrackpadCursor.Heading
+        /// How far it went up or down while it may have been turning to go along, which Horde isn't
+        /// told until that's clear.
+        var held: CGFloat = 0
 
         init(at point: CGPoint, time: TimeInterval) {
             path = [TrackpadCursor.Sample(time: time, point: point)]
@@ -102,7 +105,9 @@ extension FullKeyboardEngine {
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: thumb.path))
         thumb.heading.move(to: point)
         let dx = (point.x - last.point.x) * gain
-        let dy = thumb.heading.isVertical ? (point.y - last.point.y) * gain : 0
+        thumb.held = thumb.heading.isVertical ? thumb.held + (point.y - last.point.y) * gain : 0
+        let dy = thumb.heading.isTurning ? 0 : thumb.held
+        thumb.held -= dy
         switch thumb.end {
         case .start:
             drag.moved.start.dx += dx

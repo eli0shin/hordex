@@ -170,6 +170,39 @@ final class TerminalDragTests: XCTestCase {
         }
     }
 
+    /// A thumb that went up or down often stops just by a line's edge, where its drift as it turns
+    /// would take its end back over.
+    func testAThumbsTurnToGoAlongStaysOnItsLine() {
+        holdSpace()
+        engine.touchBegan(id: 2, at: letterA)
+        func upOrDown(_ field: Int) -> Int { target.sent.last!.split(separator: ";").compactMap { Int($0) }[field] }
+        for (id, from, field) in [(1, space, 6), (2, letterA, 4)] {
+            var finger = CGPoint.zero
+            func slide(_ dx: Double, _ dy: Double) {
+                finger = CGPoint(x: finger.x + dx, y: finger.y + dy)
+                move(id, from: from, dx: finger.x, dy: finger.y)
+            }
+            for way in [-1.0, 1] {
+                for (side, drift) in [(-1.0, -0.4), (-1, 0.4), (1, -0.4), (1, 0.4)] {
+                    for _ in 0..<40 { slide(0, way * 0.5) }
+                    let turned = upOrDown(field)
+                    for _ in 0..<50 { slide(side * 0.5, drift * 0.5) }
+                    XCTAssertLessThan(abs(upOrDown(field) - turned), 10, "\(way), then \(side) drifting \(drift)")
+                }
+            }
+        }
+    }
+
+    func testAThumbThatOnlySeemedToTurnLosesNoneOfItsWay() {
+        holdSpace()
+        engine.touchBegan(id: 2, at: letterA)
+        for step in 1...20 { move(1, from: space, dx: 0, dy: -CGFloat(step)) }
+        for step in 1...3 { move(1, from: space, dx: CGFloat(step), dy: -20 - 0.5 * CGFloat(step)) }
+        XCTAssertEqual(target.sent.last?.hasSuffix(";-200"), true, "it may be turning: \(target.sent.last ?? "")")
+        for step in 1...10 { move(1, from: space, dx: 3, dy: -21.5 - CGFloat(step)) }
+        XCTAssertEqual(target.sent.last, "1;4821;3;0;0;30;-315")
+    }
+
     func testAThumbThatComesBackTakesItsEndAgain() {
         holdSpace()
         engine.touchBegan(id: 2, at: letterA)

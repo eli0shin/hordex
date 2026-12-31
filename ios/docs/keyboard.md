@@ -1757,7 +1757,7 @@ and never changes after release; a new format gets a new version and its own fil
 selected there, a key pressed together with the space bar waits for the space bar's hold: both type in
 order if either thumb lifts sooner, and neither types if both stay down. A thumb that comes back takes
 the end it left. Like the cursor, an end changes lines only while its thumb goes more up or down than
-along. iOS adds the messages to its own copy of the field's text until Horde corrects it, so
+along, and not as it turns to go along. iOS adds the messages to its own copy of the field's text until Horde corrects it, so
 the keyboard ignores what the field reports until then.
 
 The dictation bar's space bar is the same trackpad along the line (the same still hold or a 10 pt slide, a
