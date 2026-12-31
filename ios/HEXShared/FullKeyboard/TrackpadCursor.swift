@@ -320,6 +320,12 @@ nonisolated enum TrackpadCursor {
             return aim
         }
 
+        /// Puts the point in the middle of its row, for another finger to take over from there: one
+        /// left by an edge, or held at it, would go over it at that finger's first move.
+        mutating func centerInRow() {
+            point.y = changeRow(by: 0, vertical: false, turning: false)
+        }
+
         /// The point is past the known rows, far enough for the line there to be meant.
         private var pastAbove: Bool { !knowsStart && point.y <= -layout.lineHeight / 2 }
         private var pastBelow: Bool { !knowsEnd && point.y >= height + layout.lineHeight / 2 }

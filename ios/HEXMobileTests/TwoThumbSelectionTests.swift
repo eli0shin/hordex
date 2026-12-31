@@ -122,6 +122,39 @@ final class TwoThumbSelectionTests: XCTestCase {
         XCTAssertEqual(target.cursorIndex, anchor, "and the host's cursor stays where it was")
     }
 
+    /// The trackpad turned sideways just by a row's edge when the second thumb landed: the first
+    /// thumb's next move, a third of a point, took its end of the range over the edge, a row away.
+    func testAThumbThatHardlyMovesKeepsItsEndOnItsRow() {
+        type(String(repeating: "some words that wrap ", count: 20))
+        engine.trackpadSelectionState.enabled = true
+        for way in [-1.0, 1] {
+            for far in stride(from: 8.0, through: 32, by: 0.5) {
+                for drift in [-0.4, 0.4] {
+                    target.adjustTextPosition(byCharacterOffset: 220 - target.cursorIndex)
+                    engine.touchBegan(id: 1, at: space)
+                    engine.holdSpace(forTouch: 1)
+                    var finger = space
+                    func slide(_ dx: Double, _ dy: Double) {
+                        now += 1.0 / 120
+                        finger = CGPoint(x: finger.x + dx, y: finger.y + dy)
+                        engine.touchMoved(id: 1, to: finger, time: now)
+                    }
+                    for _ in 0..<Int(far * 2) { slide(0, way * 0.5) }
+                    for _ in 0..<6 { slide(0.5, drift * 0.5) }
+                    engine.touchBegan(id: 2, at: letterA)
+                    slide(1.0 / 3, 0)
+                    slide(1.0 / 3, drift / 3)
+                    let selected = engine.selectionPresentation?.selected.count ?? .max
+                    XCTAssertLessThan(selected, 4, "\(way * far) pt, drifting \(drift)")
+                    engine.touchEnded(id: 2, at: letterA)
+                    engine.touchEnded(id: 1, at: finger)
+                    if engine.isSelectionActive { engine.performTrackpadSelectionAction(.cancel) { _ in } }
+                    now += 1
+                }
+            }
+        }
+    }
+
     /// Delete takes exactly the range, an emoji included, one host character at a time.
     func testDeleteRemovesTheRangeIncludingAnEmoji() {
         type("ab👍🏽cd")

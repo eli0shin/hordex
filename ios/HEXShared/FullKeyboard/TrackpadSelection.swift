@@ -113,6 +113,7 @@ final class TrackpadSelectionSession {
         self.sharedAfter = min(max(0, sharedAfter), boundaries[boundaries.count - 1] - boundaries[cursor])
         var clean = state
         clean.setBoundaryHapticsEnabled(false)
+        clean.centerInRow()
         left = End(state: clean, point: .zero, time: 0)
         right = End(state: clean, point: .zero, time: 0)
     }
