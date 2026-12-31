@@ -1690,7 +1690,9 @@ point through the text at the text's own scale, in two dimensions, and the curso
 the character nearest it. Slowly a point of finger is a point of text, and faster it goes
 further (1.4 times at 400 pt/s, twice at 1,000, 2.6 times at 2,000, `TrackpadCursor.gain`);
 a line takes the font's line height (20 pt), the first half of one; the x carries across
-short lines; it stops at a line's start and end and at the text's first and last line. A
+short lines; it stops at a line's start and end and at the text's first and last line. Only a
+finger going more up or down than along changes lines: a thumb slides in an arc, and its drift
+used to take the cursor a row up or down, back against the finger. A
 keyboard can only move the cursor by UTF-16 offsets, so `TrackpadCursor` lays out the text
 the field shares (the body font's own widths, rows wrapped at the keyboard's width less
 40 pt) and moves by the offset to the nearest position, a 👍🏽 in one step. The field shares

@@ -108,6 +108,44 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(state.move(by: CGVector(dx: -100, dy: 0), at: 0), -10, "and on into the row before")
     }
 
+    /// A thumb swinging sideways also goes 24 pt down on the way left and back up on the way
+    /// right. That took the cursor a row down as it went left, and a row up as it went right:
+    /// some fifty characters back against the finger.
+    func testAThumbsArcAlongTheSpaceBarNeverTakesTheCursorBack() {
+        target.insertText(String(repeating: "some words that wrap ", count: 20))
+        target.adjustTextPosition(byCharacterOffset: -200)
+        let space = point(.space)
+        engine.touchBegan(id: 1, at: space)
+        engine.holdSpace(forTouch: 1)
+        var time = now
+        for swing in 0..<4 {
+            let goesLeft = swing.isMultiple(of: 2)
+            let began = target.cursorIndex
+            for step in 1...60 {
+                let left = CGFloat(goesLeft ? step : 60 - step)
+                let was = target.cursorIndex
+                time += 1.0 / 60
+                engine.touchMoved(id: 1, to: CGPoint(x: space.x - left, y: space.y + 0.4 * left), time: time)
+                let went = (target.cursorIndex - was) * (goesLeft ? -1 : 1)
+                XCTAssertTrue((0...3).contains(went), "swing \(swing), step \(step): went \(went) characters the finger's way")
+            }
+            XCTAssertGreaterThan(abs(target.cursorIndex - began), 4, "swing \(swing) moved it along")
+        }
+        engine.touchEnded(id: 1, at: space)
+    }
+
+    /// Up and down still go by rows, after sliding along too, and what the finger drifted on the
+    /// way along doesn't count toward the next row.
+    func testTheTrackpadGoesUpARowAfterSlidingAlong() {
+        let long = String(repeating: "word ", count: 12)
+        var state = TrackpadCursor.State(before: long, after: "", wrapWidth: 100, lineHeight: 20, width: { _ in 10 })
+        XCTAssertEqual(state.move(by: CGVector(dx: -20, dy: -9), at: 0, vertical: false), -2, "along, whatever it drifts")
+        XCTAssertEqual(state.move(by: CGVector(dx: -20, dy: -9), at: 0, vertical: false), -2)
+        XCTAssertEqual(state.move(by: CGVector(dx: 0, dy: -9), at: 0, vertical: true), 0, "up, not half a row yet")
+        XCTAssertEqual(state.move(by: CGVector(dx: 0, dy: -2), at: 0, vertical: true), -10, "up a row, at its x")
+        XCTAssertEqual(state.move(by: CGVector(dx: 0, dy: -20), at: 0, vertical: true), -10, "and another")
+    }
+
     /// Apple's second finger starts a selection while the space bar is the trackpad, which a
     /// keyboard can't make; Hex's typed the blank key under it. Nor does the trackpad tick: Apple's
     /// keyboard asks for no feedback after the space bar's own (iOS 27.2's log).
