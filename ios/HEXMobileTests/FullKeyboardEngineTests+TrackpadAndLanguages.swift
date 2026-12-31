@@ -86,7 +86,6 @@ extension FullKeyboardEngineTests {
         let times: [TimeInterval] = [0, 0.0001, 0.0089, 0.0149, 0.0254, 0.0322, 0.0381, 0.0488, 0.0554]
         let path = times.enumerated().map { TrackpadCursor.Sample(time: $1, point: CGPoint(x: CGFloat($0) * 7.7, y: 0)) }
         XCTAssertEqual(TrackpadCursor.speed(along: path), 924, accuracy: 120)
-        XCTAssertTrue(TrackpadCursor.isVertical([.init(time: 0, point: .zero), .init(time: 0.01, point: CGPoint(x: 3, y: -5))]))
     }
 
     /// The proxy moves the cursor in UTF-16 units: a 👍🏽 is four of them, so moving by
@@ -132,6 +131,52 @@ extension FullKeyboardEngineTests {
             XCTAssertGreaterThan(abs(target.cursorIndex - began), 4, "swing \(swing) moved it along")
         }
         engine.touchEnded(id: 1, at: space)
+    }
+
+    /// Eight touches of a slow finger cover a point or two, where rounding to a third of a point
+    /// reads as going along: a slow slant up never left its row.
+    func testASlowSteepDragOnTheSpaceBarGoesUp() {
+        for speed in [15.0, 30, 200] {
+            let steps = Int(60 / speed * 120)
+            let went = dragsTheSpaceBar((1...steps).map { step in
+                let far = Double(step) * speed / 120
+                func rounded(_ value: Double) -> Double { (value * 3).rounded() / 3 }
+                return CGPoint(x: rounded(far * cos(.pi / 3)), y: -rounded(far * sin(.pi / 3)))
+            })
+            XCTAssertLessThan(went.last ?? 0, -60, "\(speed) pt/s: two rows or more")
+        }
+    }
+
+    /// Where the finger turns back it's near where it was a moment ago, which isn't going along.
+    func testTheTrackpadGoesUpAndBackDownToWhereItWas() {
+        for turn in stride(from: 12.0, through: 60, by: 1) {
+            for step in [1.0, 2, 5] {
+                let up = Array(stride(from: step, to: turn, by: step)) + [turn]
+                let went = dragsTheSpaceBar((up + up.dropLast().reversed() + [0]).map { CGPoint(x: 0, y: -$0) }, every: step / 60)
+                XCTAssertLessThan(went.min() ?? 0, -20, "\(turn) pt by \(step): up a row")
+                XCTAssertEqual(went.last, 0, "\(turn) pt by \(step): and back")
+            }
+        }
+    }
+
+    /// How far the cursor is from where it was after each of a finger's moves from the space bar.
+    private func dragsTheSpaceBar(_ path: [CGPoint], every interval: TimeInterval = 1.0 / 120) -> [Int] {
+        let text = String(repeating: "some words that wrap ", count: 20)
+        target.adjustTextPosition(byCharacterOffset: -target.cursorIndex)
+        if target.text.isEmpty { target.insertText(text) }
+        target.adjustTextPosition(byCharacterOffset: 220 - target.cursorIndex)
+        let space = point(.space)
+        engine.touchBegan(id: 1, at: space)
+        engine.holdSpace(forTouch: 1)
+        var time = now
+        let went = path.map { finger in
+            time += interval
+            engine.touchMoved(id: 1, to: CGPoint(x: space.x + finger.x, y: space.y + finger.y), time: time)
+            return target.cursorIndex - 220
+        }
+        engine.touchEnded(id: 1, at: space)
+        now = time + 1
+        return went
     }
 
     /// Up and down still go by rows, after sliding along too, and what the finger drifted on the

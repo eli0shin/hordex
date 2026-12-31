@@ -44,10 +44,26 @@ nonisolated enum TrackpadCursor {
 
     static let speedWindow: TimeInterval = 0.03
 
-    /// The finger went further up or down than along over its last moves.
-    static func isVertical(_ path: [Sample]) -> Bool {
-        guard let first = path.first, let last = path.last else { return false }
-        return abs(last.point.y - first.point.y) > abs(last.point.x - first.point.x)
+    /// Whether the finger goes more up or down than along, over its last `reach` of travel. A slow
+    /// finger's last few touches are too close together to tell, and so is one turning back
+    /// where it came from: until it's that far from where it was, it goes on as before.
+    struct Heading: Equatable {
+        static let reach: CGFloat = 10
+
+        private var path: [CGPoint]
+        private(set) var isVertical = true
+
+        init(at point: CGPoint) { path = [point] }
+
+        mutating func move(to point: CGPoint) {
+            func isFar(_ from: CGPoint) -> Bool {
+                hypot(point.x - from.x, point.y - from.y) >= Self.reach
+            }
+            path.append(point)
+            guard let from = path.lastIndex(where: isFar) else { return }
+            path.removeFirst(from)
+            isVertical = abs(point.y - path[0].y) > abs(point.x - path[0].x)
+        }
     }
 
     /// A line of the field is about as wide as the keyboard less its margins: a UITextView's

@@ -35,6 +35,7 @@ extension FullKeyboardEngine {
         var isLanguageSwipe = false
         /// The trackpad finger's last few moves, for its speed (`TrackpadCursor.speed(along:)`).
         var trackpadPath: [TrackpadCursor.Sample] = []
+        var trackpadHeading = TrackpadCursor.Heading(at: .zero)
         /// The text the trackpad moves the cursor through (`TrackpadCursor.State`).
         var trackpad: TrackpadCursor.State?
         /// UTF-16 units the trackpad has moved the cursor, for Record typing logs.
