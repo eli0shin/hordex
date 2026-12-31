@@ -57,10 +57,12 @@ final class TrackpadSelectionSession {
     private struct End {
         var state: TrackpadCursor.State
         var path: [TrackpadCursor.Sample]
+        var heading: TrackpadCursor.Heading
 
         init(state: TrackpadCursor.State, point: CGPoint, time: TimeInterval) {
             self.state = state
             self.path = [TrackpadCursor.Sample(time: time, point: point)]
+            heading = TrackpadCursor.Heading(at: point)
         }
     }
 
@@ -132,12 +134,12 @@ final class TrackpadSelectionSession {
         let sample = TrackpadCursor.Sample(time: time, point: point)
         end.path = time > last.time ? end.path.suffix(7) + [sample] : [sample]
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: end.path))
-        let vertical = end.path.count > 1 ? TrackpadCursor.isVertical(end.path) : abs(point.y - last.point.y) > abs(point.x - last.point.x)
+        end.heading.move(to: point)
         var state = end.state
         _ = state.move(
             by: CGVector(dx: (point.x - last.point.x) * gain, dy: (point.y - last.point.y) * gain),
             at: time,
-            vertical: vertical
+            vertical: end.heading.isVertical
         )
         // Nothing lays out more text for a selection, so an edge means the end, not a wait.
         _ = state.settle(at: time, lifting: true)

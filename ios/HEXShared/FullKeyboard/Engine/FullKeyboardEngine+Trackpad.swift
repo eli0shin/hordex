@@ -51,6 +51,7 @@ extension FullKeyboardEngine {
         let startTime = time ?? clock()
         touch.isTrackpad = true
         touch.trackpadPath = [TrackpadCursor.Sample(time: startTime, point: touch.point)]
+        touch.trackpadHeading = TrackpadCursor.Heading(at: touch.point)
         touch.trackpad = TrackpadCursor.State(
             before: target.documentContextBeforeInput,
             after: target.documentContextAfterInput,
@@ -75,14 +76,14 @@ extension FullKeyboardEngine {
         let last = touch.trackpadPath.last ?? TrackpadCursor.Sample(time: time, point: point)
         let sample = TrackpadCursor.Sample(time: time, point: point)
         touch.trackpadPath = time > last.time ? touch.trackpadPath.suffix(7) + [sample] : [sample]
+        touch.trackpadHeading.move(to: point)
         guard var state = touch.trackpad else { return 0 }
         state.setBoundaryHapticsEnabled(trackpadSelectionState.hapticsEnabled)
         var preOffset = 0
         if state.nearsEdge, catchUp(&state) { preOffset = state.settle(at: time) }
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: touch.trackpadPath))
         let dx = point.x - last.point.x, dy = point.y - last.point.y
-        let vertical = touch.trackpadPath.count > 1 ? TrackpadCursor.isVertical(touch.trackpadPath) : abs(dy) > abs(dx)
-        var offset = preOffset + state.move(by: CGVector(dx: dx * gain, dy: dy * gain), at: time, vertical: vertical)
+        var offset = preOffset + state.move(by: CGVector(dx: dx * gain, dy: dy * gain), at: time, vertical: touch.trackpadHeading.isVertical)
         if state.nearsEdge, catchUp(&state) { offset += state.settle(at: time) }
         let events = state.drainHapticEvents()
         touch.trackpad = state

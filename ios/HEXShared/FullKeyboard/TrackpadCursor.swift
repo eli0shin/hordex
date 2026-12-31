@@ -44,10 +44,26 @@ nonisolated enum TrackpadCursor {
 
     static let speedWindow: TimeInterval = 0.03
 
-    /// The finger went further up or down than along over its last moves.
-    static func isVertical(_ path: [Sample]) -> Bool {
-        guard let first = path.first, let last = path.last else { return false }
-        return abs(last.point.y - first.point.y) > abs(last.point.x - first.point.x)
+    /// Whether the finger goes more up or down than along, over its last `reach` of travel. A slow
+    /// finger's last few touches are too close together to tell, and so is one turning back
+    /// where it came from: until it's that far from where it was, it goes on as before.
+    struct Heading: Equatable {
+        static let reach: CGFloat = 10
+
+        private var path: [CGPoint]
+        private(set) var isVertical = true
+
+        init(at point: CGPoint) { path = [point] }
+
+        mutating func move(to point: CGPoint) {
+            func isFar(_ from: CGPoint) -> Bool {
+                hypot(point.x - from.x, point.y - from.y) >= Self.reach
+            }
+            path.append(point)
+            guard let from = path.lastIndex(where: isFar) else { return }
+            path.removeFirst(from)
+            isVertical = abs(point.y - path[0].y) > abs(point.x - path[0].x)
+        }
     }
 
     /// A line of the field is about as wide as the keyboard less its margins: a UITextView's
@@ -257,6 +273,11 @@ nonisolated enum TrackpadCursor {
 
         private var height: CGFloat { CGFloat(layout.rows.count) * layout.lineHeight }
 
+        private func middle(ofRowAt y: CGFloat) -> CGFloat {
+            let row = (min(max(0, y), height - 0.001) / layout.lineHeight).rounded(.down)
+            return (row + 0.5) * layout.lineHeight
+        }
+
         /// The point is past the known rows, far enough for the line there to be meant.
         private var pastAbove: Bool { !knowsStart && point.y <= -layout.lineHeight / 2 }
         private var pastBelow: Bool { !knowsEnd && point.y >= height + layout.lineHeight / 2 }
@@ -268,12 +289,15 @@ nonisolated enum TrackpadCursor {
         /// to the field's edge, so coming back takes that travel again, all as Apple's does. Along
         /// a row the field wraps it goes on into the next, as the rows are estimates and a
         /// single-line field never wraps. `vertical`: the finger is going more up or down than
-        /// along, so a line past the known rows is meant, not a slip off a single line.
+        /// along, so another line is meant. Going along it isn't: a thumb swings in an arc, and
+        /// the 10 pt it drifts up or down on the way used to take the cursor a whole row, often
+        /// back against the finger. So the point keeps to the middle of its row then.
         mutating func move(by delta: CGVector, at time: TimeInterval, vertical: Bool = true) -> Int {
             expire(at: time)
             let start = position
             let lineHeight = layout.lineHeight
-            var y = point.y + delta.dy
+            let goesAlong = !vertical && !waiting && crossing == nil
+            var y = goesAlong ? middle(ofRowAt: point.y) : point.y + delta.dy
             if y < 0 {
                 y = knowsStart ? 0 : max(y, -2 * lineHeight)
             } else if y >= height {
