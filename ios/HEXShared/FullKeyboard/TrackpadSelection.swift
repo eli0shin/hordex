@@ -139,7 +139,8 @@ final class TrackpadSelectionSession {
         _ = state.move(
             by: CGVector(dx: (point.x - last.point.x) * gain, dy: (point.y - last.point.y) * gain),
             at: time,
-            vertical: end.heading.isVertical
+            vertical: end.heading.isVertical,
+            turning: end.heading.isTurning
         )
         // Nothing lays out more text for a selection, so an edge means the end, not a wait.
         _ = state.settle(at: time, lifting: true)

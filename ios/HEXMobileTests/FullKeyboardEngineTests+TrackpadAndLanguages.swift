@@ -159,6 +159,27 @@ extension FullKeyboardEngineTests {
         }
     }
 
+    /// A finger that goes up or down often stops just by a row's edge. Its drift as it turned to
+    /// go along then took the cursor back a row, or on to the next, fifty characters away.
+    func testASlideAlongAfterGoingUpOrDownStaysOnItsRow() {
+        var rowsChanged = 0
+        for way in [-1.0, 1] {
+            for far in stride(from: 8.0, through: 32, by: 0.5) {
+                for (side, drift) in [(-1.0, -0.4), (-1, 0.4), (1, -0.4), (1, 0.4)] {
+                    let up = stride(from: 0.5, through: far, by: 0.5).map { CGPoint(x: 0, y: way * $0) }
+                    let along = stride(from: 0.5, through: 25, by: 0.5).map { CGPoint(x: side * $0, y: way * far + drift * $0) }
+                    let went = dragsTheSpaceBar(up + along)
+                    if abs(went[up.count - 1]) > 20 { rowsChanged += 1 }
+                    for (was, now) in zip(went[(up.count - 1)...], went[up.count...]) {
+                        let step = Double(now - was) * side
+                        XCTAssertTrue((0...3).contains(step), "\(way * far) pt, then \(side) drifting \(drift): went \(step)")
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(rowsChanged, 300, "most went to another row first")
+    }
+
     /// How far the cursor is from where it was after each of a finger's moves from the space bar.
     private func dragsTheSpaceBar(_ path: [CGPoint], every interval: TimeInterval = 1.0 / 120) -> [Int] {
         let text = String(repeating: "some words that wrap ", count: 20)
