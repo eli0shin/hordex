@@ -49,20 +49,30 @@ nonisolated enum TrackpadCursor {
     /// where it came from: until it's that far from where it was, it goes on as before.
     struct Heading: Equatable {
         static let reach: CGFloat = 10
+        static let turnReaches: [CGFloat] = [3, 1]
 
         private var path: [CGPoint]
         private(set) var isVertical = true
+        /// It went up or down, but its last point or three of travel went along: it may be turning.
+        private(set) var isTurning = false
 
         init(at point: CGPoint) { path = [point] }
 
         mutating func move(to point: CGPoint) {
-            func isFar(_ from: CGPoint) -> Bool {
-                hypot(point.x - from.x, point.y - from.y) >= Self.reach
+            func last(_ reach: CGFloat) -> Int? {
+                path.lastIndex { hypot(point.x - $0.x, point.y - $0.y) >= reach }
+            }
+            func wentUpOrDown(since index: Int) -> Bool {
+                abs(point.y - path[index].y) > abs(point.x - path[index].x)
             }
             path.append(point)
-            guard let from = path.lastIndex(where: isFar) else { return }
-            path.removeFirst(from)
-            isVertical = abs(point.y - path[0].y) > abs(point.x - path[0].x)
+            if let from = last(Self.reach) {
+                isVertical = wentUpOrDown(since: from)
+                path.removeFirst(from)
+            }
+            isTurning = isVertical && Self.turnReaches.contains { reach in
+                last(reach).map { !wentUpOrDown(since: $0) } ?? false
+            }
         }
     }
 
@@ -203,6 +213,11 @@ nonisolated enum TrackpadCursor {
         /// past the known text: that same context afterwards is no answer (the host ignored the
         /// step at the text's start or end), not the text just past it.
         private var lastContext: Context?
+        /// How far the finger has gone past the edge of the point's row without changing rows
+        /// (`changeRow`), and the edge it's still by since it came in: -1 the row's top, 1 its
+        /// bottom.
+        private var overshoot: CGFloat = 0
+        private var enteredBy: CGFloat = 0
         private var contextAtCrossing: Context?
         private var hasKnownText = false
         private(set) var detector = TrackpadBoundaryDetector()
@@ -273,9 +288,42 @@ nonisolated enum TrackpadCursor {
 
         private var height: CGFloat { CGFloat(layout.rows.count) * layout.lineHeight }
 
-        private func middle(ofRowAt y: CGFloat) -> CGFloat {
-            let row = (min(max(0, y), height - 0.001) / layout.lineHeight).rounded(.down)
-            return (row + 0.5) * layout.lineHeight
+        /// Where the point is, down the rows, after going `dy`. Going up or down the finger often
+        /// stops just by an edge of the row, where the least drift as it turns along took the
+        /// cursor over it. So until the point is `returnTravel` in from the edge it came in by, it
+        /// takes that much past the edge to go back.
+        private mutating func changeRow(by dy: CGFloat, vertical: Bool, turning: Bool) -> CGFloat {
+            let lineHeight = layout.lineHeight
+            let row = (min(max(0, point.y), height - 0.001) / lineHeight).rounded(.down)
+            let top = row * lineHeight, bottom = top + lineHeight
+            if (enteredBy < 0 ? point.y - top : bottom - point.y) >= TrackpadCursor.returnTravel { enteredBy = 0 }
+            let aim = point.y + overshoot + dy
+            overshoot = 0
+            guard vertical else {
+                enteredBy = 0
+                return top + lineHeight / 2
+            }
+            let past: CGFloat, held: CGFloat
+            if aim < top, row > 0 {
+                (past, held) = (aim - top, top + 0.001)
+            } else if aim >= bottom, bottom < height {
+                (past, held) = (aim - bottom, bottom - 0.001)
+            } else {
+                return aim
+            }
+            let way: CGFloat = past < 0 ? -1 : 1
+            if turning || enteredBy == way && abs(past) < TrackpadCursor.returnTravel {
+                overshoot = aim - held
+                return held
+            }
+            enteredBy = -way
+            return aim
+        }
+
+        /// Puts the point in the middle of its row, for another finger to take over from there: one
+        /// left by an edge, or held at it, would go over it at that finger's first move.
+        mutating func centerInRow() {
+            point.y = changeRow(by: 0, vertical: false, turning: false)
         }
 
         /// The point is past the known rows, far enough for the line there to be meant.
@@ -291,20 +339,21 @@ nonisolated enum TrackpadCursor {
         /// single-line field never wraps. `vertical`: the finger is going more up or down than
         /// along, so another line is meant. Going along it isn't: a thumb swings in an arc, and
         /// the 10 pt it drifts up or down on the way used to take the cursor a whole row, often
-        /// back against the finger. So the point keeps to the middle of its row then.
-        mutating func move(by delta: CGVector, at time: TimeInterval, vertical: Bool = true) -> Int {
+        /// back against the finger. So the point keeps to the middle of its row then. `turning`:
+        /// it may be starting to go along, so it changes no row until that's clear.
+        mutating func move(by delta: CGVector, at time: TimeInterval, vertical: Bool = true, turning: Bool = false) -> Int {
             expire(at: time)
             let start = position
             let lineHeight = layout.lineHeight
-            let goesAlong = !vertical && !waiting && crossing == nil
-            var y = goesAlong ? middle(ofRowAt: point.y) : point.y + delta.dy
+            let waited = waiting || crossing != nil
+            var y = waited ? point.y + delta.dy : changeRow(by: delta.dy, vertical: vertical, turning: turning)
             if y < 0 {
                 y = knowsStart ? 0 : max(y, -2 * lineHeight)
             } else if y >= height {
                 y = knowsEnd ? height - 0.001 : min(y, height + 2 * lineHeight)
             }
             point.y = y
-            waiting = (pastAbove || pastBelow) && (vertical || waiting)
+            waiting = (pastAbove || pastBelow) && (vertical && !turning || waiting)
             if crossing != nil || waiting {
                 point.x = min(max(0, point.x + delta.dx), layout.wrapWidth)
                 cross(at: time)
@@ -527,6 +576,8 @@ nonisolated enum TrackpadCursor {
             return crossing != nil || row <= 1 || row >= layout.rows.count - 2 || point.y < 0 || point.y >= height
         }
     }
+
+    static let returnTravel: CGFloat = 4
 
     /// How long the step over a line break past the known text waits for the host to show the
     /// next line before it's taken as the text's end (the simulator's UITextView answered in

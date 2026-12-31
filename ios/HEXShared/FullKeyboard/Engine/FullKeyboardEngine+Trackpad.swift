@@ -83,7 +83,7 @@ extension FullKeyboardEngine {
         if state.nearsEdge, catchUp(&state) { preOffset = state.settle(at: time) }
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: touch.trackpadPath))
         let dx = point.x - last.point.x, dy = point.y - last.point.y
-        var offset = preOffset + state.move(by: CGVector(dx: dx * gain, dy: dy * gain), at: time, vertical: touch.trackpadHeading.isVertical)
+        var offset = preOffset + state.move(by: CGVector(dx: dx * gain, dy: dy * gain), at: time, vertical: touch.trackpadHeading.isVertical, turning: touch.trackpadHeading.isTurning)
         if state.nearsEdge, catchUp(&state) { offset += state.settle(at: time) }
         let events = state.drainHapticEvents()
         touch.trackpad = state

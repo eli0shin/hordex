@@ -113,6 +113,7 @@ final class TrackpadSelectionSession {
         self.sharedAfter = min(max(0, sharedAfter), boundaries[boundaries.count - 1] - boundaries[cursor])
         var clean = state
         clean.setBoundaryHapticsEnabled(false)
+        clean.centerInRow()
         left = End(state: clean, point: .zero, time: 0)
         right = End(state: clean, point: .zero, time: 0)
     }
@@ -139,7 +140,8 @@ final class TrackpadSelectionSession {
         _ = state.move(
             by: CGVector(dx: (point.x - last.point.x) * gain, dy: (point.y - last.point.y) * gain),
             at: time,
-            vertical: end.heading.isVertical
+            vertical: end.heading.isVertical,
+            turning: end.heading.isTurning
         )
         // Nothing lays out more text for a selection, so an edge means the end, not a wait.
         _ = state.settle(at: time, lifting: true)
